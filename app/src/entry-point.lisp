@@ -260,7 +260,6 @@
   #-forest-sdk
   (when swank-port
     (enable-debugger)
-    (setf swank:*use-dedicated-output-stream* nil)
     (swank:create-server :port swank-port
                          :dont-close t))
 
