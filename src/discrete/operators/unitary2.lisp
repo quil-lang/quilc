@@ -17,7 +17,7 @@
     (define (degree _) 2))
 
   (declare unitary2 ((Dagger :b) (Num :b)
-                     => :a -> :b -> :b -> (Optional (Unitary2 :a :b))))
+                     => :a * :b * :b -> (Optional (Unitary2 :a :b))))
   (define (unitary2 angle a b)
     (if (== 1 (+ (* a (dagger a)) (* b (dagger b))))
         (Some (%Unitary2 angle a b))
@@ -56,19 +56,19 @@
       (match a
         ((%SUnitary2 a b) (%Unitary2 mempty a b)))))
 
-  (define-instance ((Circle :a :b) (Dagger :b) (Complex :b) (Num :a)
+  (define-instance ((Circle :a :b) (Dagger :b) (ComplexComponent :b) (Num :a)
                     => (Composable (Unitary2 :a (Complex :b))
                                    (Unitary2 :a (Complex :b)) (Unitary2 :a (Complex :b))))
     (define (apply m n)
-      (match (Tuple m n)
-        ((Tuple (%Unitary2 alpha a1 b1)
-                (%Unitary2 beta a2 b2))
+      (match #[m n]
+        (#[(%Unitary2 alpha a1 b1)
+           (%Unitary2 beta a2 b2)]
          (let ((angle-factor (circleComplex beta)))
            (%Unitary2 (<> alpha beta)
                       (- (* a1 a2) (* (* b1 (dagger b2)) angle-factor))
                       (+ (* a1 b2) (* (* b1 (dagger a2)) angle-factor))))))))
 
-  (define-instance ((Circle :a :b) (Dagger :b) (Complex :b) (Num :a)
+  (define-instance ((Circle :a :b) (Dagger :b) (ComplexComponent :b) (Num :a)
                     => (Dagger (Unitary2 :a (Complex :b))))
     (define (dagger m)
       (match m
@@ -89,15 +89,15 @@
 
   (define-instance ((Eq :a) (Eq :b) (Group :a) (Num :b) => (Eq (Unitary2 :a :b)))
     (define (== m n)
-      (match (Tuple m n)
-        ((Tuple (%Unitary2 alpha a b)
-                (%Unitary2 beta c d))
+      (match #[m n]
+        (#[(%Unitary2 alpha a b)
+           (%Unitary2 beta c d)]
          (and (== alpha beta) (and (== a c) (== b d)))))))
 
   (define-instance ((Hash :a) (Hash :b) (Group :a) (Num :b) => (Hash (Unitary2 :a :b)))
     (define (hash m)
       (match m
-        ((%Unitary2 angle a b) (hash (Tuple3 angle a b))))))
+        ((%Unitary2 angle a b) (hash #[angle a b])))))
 
   (define-instance (Into (Unitary2 RootUnity8 (Complex (Root2plex Dyadic)))
                          (Unitary2 RootUnity8 (Cyclotomic8 Dyadic)))
@@ -108,9 +108,9 @@
                                (Unitary2 RootUnity8 (Cyclotomic8 Dyadic))
                                (Unitary2 RootUnity8 (Cyclotomic8 Dyadic)))
     (define (apply m n)
-      (match (Tuple m n)
-        ((Tuple (%Unitary2 alpha a1 b1)
-                (%Unitary2 beta a2 b2))
+      (match #[m n]
+        (#[(%Unitary2 alpha a1 b1)
+           (%Unitary2 beta a2 b2)]
          (let ((angle-factor (into (the (Complex (Root2plex Dyadic))
                                         (circleComplex beta)))))
            (%unitary2 (<> alpha beta)
@@ -127,7 +127,7 @@
                                    (the (Complex (Root2plex Dyadic))
                                         (circleComplex angle)))))))))))
 
-  (define-instance ((Circle :a :b) (Dagger :b) (Complex :b) (Num :a)
+  (define-instance ((Circle :a :b) (Dagger :b) (ComplexComponent :b) (Num :a)
                     => (Tr (Unitary2 :a (Complex :b)) (Complex :b)))
     (define (tr m)
       (match m
@@ -140,7 +140,7 @@
         ((%Unitary2 p a _)
          (+ a (* (into (the (Complex (Root2plex Dyadic)) (circleComplex p))) (dagger a)))))))
 
-  (define-instance ((Circle :a :b) (Dagger :b) (Complex :b) (Num :a)
+  (define-instance ((Circle :a :b) (Dagger :b) (ComplexComponent :b) (Num :a)
                     => (Into (Unitary2 :a (Complex :b)) (Mat2 (Complex :b))))
     (define (into m)
       (match m

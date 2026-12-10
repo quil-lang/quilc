@@ -12,7 +12,7 @@
 ;;; (see also arXiv:1403.2975, and arXiv:1212.0506).
 
 (coalton-toplevel
-  (declare until ((:a -> Boolean) -> (:a -> :a) -> :a -> :a))
+  (declare until ((:a -> Boolean) * (:a -> :a) -> :a -> :a))
   (define (until p f)
     (let ((next
             (fn (x)
@@ -21,9 +21,9 @@
       next))
 
   (declare find-some-until ((:a -> Boolean)
-                            -> (:a -> :a)
-                            -> (:a -> (Optional :b))
-                            -> :a -> (Optional :b)))
+                            * (:a -> :a)
+                            * (:a -> (Optional :b))
+                            * :a -> (Optional :b)))
   (define (find-some-until pred-x succ f x)
     "Searches for until (some? (F x)) or (PRED-X x)
 where x = X, (SUCC X), (SUCC (SUCC X)), ... "
@@ -37,13 +37,13 @@ where x = X, (SUCC X), (SUCC (SUCC X)), ... "
 
   (declare print-operator-norm
            ((toFloat :a) =>
-            UFix -> (SUnitary2 (Cyclotomic8 Dyadic)) -> :a -> :a -> Unit))
+            UFix * (SUnitary2 (Cyclotomic8 Dyadic)) * :a * :a -> Void))
   (define (print-operator-norm precision solution epsilon theta)
     "Prints debug information about a given SOLUTION operator norm expcted with
 Rz(THETA) to be less than or equal to EPSILON using PRECISION bits to calculate"
     (the UFix precision)
     (let thunk =
-      (fn (_)
+      (fn ()
         (let theta = (toBig theta))
         (let epsilon = (toBig epsilon))
         (let m1 = (the (Mat2 (Complex :a)) (into (Rz theta))))
@@ -53,17 +53,16 @@ Rz(THETA) to be less than or equal to EPSILON using PRECISION bits to calculate"
         (let d = (spectral-distance m1 m2))
         (let within = (<= d epsilon))
         (let percent = (abs (* 100 (best-approx (- (/ d epsilon) 1)))))
-        (lisp Unit (within percent)
+        (lisp (-> Void) (within percent)
           (cl-quil.frontend:format-noise
            "Operator norm is ~:[greater~;less~] than epsilon by ~,2f%~%"
-           within percent)
-          Unit)))
+           within percent))))
     ;; We increase precision to verify our previous precision was enough
-    (coalton-library/big-float:with-precision (+ 2 precision) thunk))
+    (coalton/xmath/big-float:with-precision thunk :precision (+ 2 precision)))
 
   (declare find-candidate
            ((Rational :a) (Reciprocable :a) (ToFloat :a)
-            => (Integer -> :a -> :a ->  Integer
+            => (Integer * :a * :a -> Integer
                         -> (Optional (SUnitary2 (Cyclotomic8 Dyadic))))))
   (define (find-candidate attempts epsilon theta)
     "For a given 1 < N ≤ ⌊4√2 /ɛ⌋, K = C + log2(1/ɛ) with C = 5/2 + 2 log_2 (1
@@ -81,15 +80,16 @@ Rz(THETA) to be less than or equal to EPSILON using PRECISION bits to calculate"
     (let next-u =
       (if (> epsilon (^^ 10 -6))
           (generate-u-candidate best-approx k (toDouble epsilon) (toDouble theta))
-          (coalton-library/big-float::with-precision precision
-            (fn (_)
-              (generate-u-candidate to-fraction k (toBig epsilon) (toBig theta))))))
+          (coalton/xmath/big-float::with-precision
+            (fn ()
+              (generate-u-candidate to-fraction k (toBig epsilon) (toBig theta)))
+            :precision precision)))
     (fn (n)
       (do
        (let u = (next-u n))
        (let xi = (- (^ (the (Root2plex Integer) 2) k) (square-norm u)))
         ;; (* √2^(-n))
-        (let factor = (times-root2^^ (negate k)))
+        (let factor = (fn (omega) (times-root2^^ (negate k) omega)))
 
         (t <- (maybe-find-t-candidate 2 (+ 2 attempts) xi))
         ;; ξ = (tt^†)
@@ -106,7 +106,7 @@ Rz(THETA) to be less than or equal to EPSILON using PRECISION bits to calculate"
                             (the (Cyclotomic8 Dyadic) (map fromInt t))))
               (match (sunitary2 u-hat t-hat)
                 ((Some s)
-                 (when (lisp Boolean () (to-boolean cl-quil.frontend:*compiler-noise*))
+                 (when (lisp (-> Boolean) () (to-boolean cl-quil.frontend:*compiler-noise*))
                    (print-operator-norm precision s epsilon theta))
                  (Some s))
                 ((None) None)))
@@ -114,7 +114,7 @@ Rz(THETA) to be less than or equal to EPSILON using PRECISION bits to calculate"
 
   (declare generate-solution
            ((Rational :a) (Elementary :a) (ToFloat :a)
-            => (Integer -> :a -> :a
+            => (Integer * :a * :a
                         -> (Optional (SUnitary2 (Cyclotomic8 Dyadic))))))
   (define (generate-solution attempts epsilon theta)
     "Given THETA which represents an angle of a R_z(θ) gate, return an
@@ -126,16 +126,15 @@ the square root of Fermat's Little Theorem (see `prime-mod-solution')
 half of Algorithm 23 (arXiv:1212.6253v2)."
 
     (let n-max = (floor (/ (* 4 (sqrt 2)) epsilon)))
-    (let search =
-      (find-some-until
-       (fn (n) (>= n-max n))
-       (+ 1)
-       (find-candidate attempts epsilon theta)))
-    (search 1))
+    (find-some-until
+     (fn (n) (>= n-max n))
+     (fn (n) (+ 1 n))
+     (find-candidate attempts epsilon theta)
+     1))
 
   (declare generate-maform-output
            ((Rational :a) (Reciprocable :a) (ToFloat :a)
-            => (Integer -> :a -> :a -> Integer -> (Optional MAForm))))
+            => (Integer * :a * :a -> Integer -> (Optional MAForm))))
   (define (generate-maform-output attempts epsilon theta)
     "Facilitates `find-candidate' with various attempts at seeded values."
     (fn (n)
@@ -145,12 +144,12 @@ half of Algorithm 23 (arXiv:1212.6253v2)."
               (into
                (omega-unitary->ht-sequence
                 (into x)))))
-       (find-candidate attempts epsilon theta n))))
+       ((find-candidate attempts epsilon theta) n))))
 
   ;; TODO: monomorphize was here but it won't compile as of Fri Jun 16 10:32:29 PDT 2023
   ;; (monomorphize)
   (declare generate-maform-output-with-double
-           (Integer -> Integer -> Double-Float -> Double-float -> (Optional (List OutputGate1))))
+           (Integer * Integer * Double-Float * Double-float -> (Optional (List OutputGate1))))
   (define (generate-maform-output-with-double candidate-attempts prime-attempts epsilon theta)
     "If sucessful returns a list of H, S, and T gate in MAForm. It try
 CANDIDATE-ATTEMPTS number of times, and will use PRIME-ATTEMPTS to determine
@@ -173,7 +172,7 @@ See `generate-solution' for information about EPSILON and THETA."
                       prime-attempts epsilon
                       (- theta (* pi (general/ seed 4)))))
             (fn (n)
-              (@ (Some (into (make-list (HT-T^^ seed))))
+              (@ (Some (into (the (List HadamardT) [(HT-T^^ seed)])))
                  (f n))))
            (True
             ;; Rz(beta) Rz(theta - beta)
@@ -188,17 +187,17 @@ See `generate-solution' for information about EPSILON and THETA."
        (range 0 candidate-attempts)))
     ;; For n, go through each candidate-finder once then proceed to n+1
     ;; Stop on a solution
-    (let ((rec (fn (finders n)
-                 (match finders
-                   ((Cons f fs)
-                    (match (f n)
-                      ((Some a) (Some a))
-                      ((None) (rec fs n))))
-                   ((Nil)
-                    (if (< n candidates)
-                        (rec candidate-finders (+ n 1))
-                        None))))))
-      (map into (rec candidate-finders 1))))
+    (let ((find-rec (fn (finders n)
+                      (match finders
+                        ((Cons f fs)
+                         (match (f n)
+                           ((Some a) (Some a))
+                           ((None) (find-rec fs n))))
+                        ((Nil)
+                         (if (< n candidates)
+                             (find-rec candidate-finders (+ n 1))
+                             None))))))
+      (map into (find-rec candidate-finders 1))))
 
   (monomorphize)
   (declare output-T^ (Integer -> (List OutputGate1)))
@@ -207,7 +206,7 @@ See `generate-solution' for information about EPSILON and THETA."
     (operators::universal1->outputgate1 (into (HT-T^^ n))))
 
   #+sbcl
-  (declare output-distance-rz (Big-Float -> (List OutputGate1) -> Big-Float))
+  (declare output-distance-rz (Big-Float * (List OutputGate1) -> Big-Float))
   (define (output-distance-rz theta ma)
     (let m1 = ((the ((Rz :a) -> (Mat2 (Complex :a))) into) (Rz theta)))
     (let m2 = (the (Mat2 (Cyclotomic8 Dyadic))

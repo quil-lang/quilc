@@ -11,9 +11,9 @@ storing the first and the next fresh variables.")
    #:coalton
    #:coalton-prelude)
   (:local-nicknames
-   (#:iter #:coalton-library/iterator)
-   (#:list #:coalton-library/list)
-   (#:map #:coalton-library/ord-map))
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
+   (#:map #:coalton/ordmap))
   (:export #:ClassicalExpression
            #:ClassicalBit
            #:ClassicalVariable
@@ -45,10 +45,10 @@ A `ClassicalExpression` is designed to represent expressions which evaluate to o
     (ClassicalExpression (List UFix) Boolean))
 
   (declare ClassicalBit (Boolean -> ClassicalExpression))
-  (define (ClassicalBit b) (ClassicalExpression Nil b))
+  (define (ClassicalBit b) (ClassicalExpression [] b))
 
   (declare ClassicalVariable (UFix -> ClassicalExpression))
-  (define (ClassicalVariable v) (ClassicalExpression (singleton v) False))
+  (define (ClassicalVariable v) (ClassicalExpression [v] False))
 
   (declare get-classical-expression-variables (ClassicalExpression -> (List UFix)))
   (define (get-classical-expression-variables (ClassicalExpression vs _ )) vs)
@@ -57,7 +57,7 @@ A `ClassicalExpression` is designed to represent expressions which evaluate to o
   (define (get-classical-expression-bit (ClassicalExpression _ b)) b)
 
   (define-instance (Default ClassicalExpression)
-    (define (default) (ClassicalExpression Nil False)))
+    (define (default) (ClassicalExpression [] False)))
 
   (define-instance (Eq ClassicalExpression)
     (define (== (ClassicalExpression vs-one b-one) (ClassicalExpression vs-two b-two))
@@ -68,7 +68,7 @@ A `ClassicalExpression` is designed to represent expressions which evaluate to o
     "Take a `ClassicalExpression` and return a new one with the bit flipped."
     (ClassicalExpression vs (not b)))
 
-  (declare classical-xor (ClassicalExpression -> ClassicalExpression -> ClassicalExpression))
+  (declare classical-xor (ClassicalExpression * ClassicalExpression -> ClassicalExpression))
   (define (classical-xor (ClassicalExpression vs-one b-one) (ClassicalExpression vs-two b-two))
     "Take two `ClassicalExpression`s and return the result of combining them with XOR."
     (ClassicalExpression (list:difference (list:union vs-one vs-two)
@@ -85,8 +85,8 @@ A `ClassicalExpression` is designed to represent expressions which evaluate to o
     (define (into (ClassicalExpression vs b))
       (if (list:null? vs)
           (if b "1" "0")
-          ((if b (flip <> " + 1") id)
-           (mconcat (Cons "c" (list:intersperse " + c" (map into (list:sort vs))))))))))
+          (let ((expression (mconcat (Cons "c" (list:intersperse " + c" (map into (list:sort vs)))))))
+            (if b (<> expression " + 1") expression))))))
 
 (coalton-toplevel
 
@@ -104,9 +104,9 @@ as provided in a circuit input to Foust.
 The next fresh index, i.e., all values at or above this index are guaranteed
 
 not to have been used in preceeding instructions."
-    (Assignments (List (Tuple UFix ClassicalExpression)) UFix UFix))
+    (Assignments (List #[UFix ClassicalExpression]) UFix UFix))
 
-  (declare get-assignments-instructions (Assignments -> (List (Tuple UFix ClassicalExpression))))
+  (declare get-assignments-instructions (Assignments -> (List #[UFix ClassicalExpression])))
   (define (get-assignments-instructions (Assignments instructions _ _)) instructions)
 
   (declare get-assignments-first-fresh-index (Assignments -> UFix))
@@ -116,7 +116,7 @@ not to have been used in preceeding instructions."
   (define (get-assignments-next-fresh-index (Assignments _ _ next-fresh-index)) next-fresh-index)
 
   (define-instance (Default Assignments)
-    (define (default) (Assignments Nil 0 0)))
+    (define (default) (Assignments [] 0 0)))
 
   (define-instance (Eq Assignments)
     (define (== (Assignments instructions-one first-fresh-index-one next-fresh-index-one)
@@ -128,10 +128,10 @@ not to have been used in preceeding instructions."
   (declare null-assignments (UFix -> Assignments))
   (define (null-assignments fresh-index)
     "Create an empty `Assignments` with the first and next fresh indices set."
-    (Assignments Nil fresh-index fresh-index))
+    (Assignments [] fresh-index fresh-index))
 
 
-  (declare assignments-compose (Assignments -> Assignments -> Assignments))
+  (declare assignments-compose (Assignments * Assignments -> Assignments))
   (define (Assignments-compose (Assignments instructions-two first-fresh-index-two next-fresh-index-two)
                                (Assignments instructions-one first-fresh-index-one next-fresh-index-one))
     "Concatenate two `Assignments`."
@@ -150,15 +150,15 @@ not to have been used in preceeding instructions."
     "Increment the next fresh index."
     (Assignments instructions first-fresh-index (1+ next-fresh-index)))
 
-  (declare add-instruction (Assignments -> (Tuple UFix ClassicalExpression) -> Assignments))
+  (declare add-instruction (Assignments * #[UFix ClassicalExpression] -> Assignments))
   (define (add-instruction (Assignments instructions first-fresh-index next-fresh-index) instruction)
     "Add an instruction among existing variables to an `Assignments`."
     (Assignments (Cons instruction instructions) first-fresh-index next-fresh-index))
 
-  (declare assign-fresh (Assignments -> UFix -> Assignments))
+  (declare assign-fresh (Assignments * UFix -> Assignments))
   (define (assign-fresh (Assignments instructions first-fresh-index next-fresh-index) v)
     "Assign a fresh variable to `v` and add the instruction to the `Assignments`."
-    (Assignments (Cons (Tuple v (ClassicalVariable next-fresh-index)) instructions)
+    (Assignments (Cons #[v (ClassicalVariable next-fresh-index)] instructions)
                  first-fresh-index (1+ next-fresh-index)))
 
   (define-instance (Into Assignments String)
@@ -166,22 +166,22 @@ not to have been used in preceeding instructions."
       (mconcat
        (list:intersperse
         (into #\newline)
-        (concat (make-list (make-list "┌───────────────────┐"
-                                      "│    Assignments    │"
-                                      "└───────────────────┘"
-                                      "┌──────")
-                           (map (fn ((Tuple v e))
-                                  (mconcat (make-list "│ c" (into v) " <- " (into e))))
-                                (get-assignments-instructions a))
-                           (singleton "└──────"))))))))
+        (concat [["┌───────────────────┐"
+                  "│    Assignments    │"
+                  "└───────────────────┘"
+                  "┌──────"]
+                 (map (fn (#[v e])
+                        (mconcat ["│ c" (into v) " <- " (into e)]))
+                      (get-assignments-instructions a))
+                 ["└──────"]]))))))
 
 (coalton-toplevel
 
-  (declare fold-instructions ((List (Tuple UFix ClassicalExpression)) -> (map:Map UFix ClassicalExpression)))
+  (declare fold-instructions ((List #[UFix ClassicalExpression]) -> (map:OrdMap UFix ClassicalExpression)))
   (define (fold-instructions instructions)
     "Take the `List` of instructions and perform all necessary simplifying substitutions."
-    (fold (fn (instruction-map (Tuple v (ClassicalExpression vs b)))
-            (map:insert-or-replace
+    (fold (fn (instruction-map #[v (ClassicalExpression vs b)])
+            (map:insert
              instruction-map
              v
              ;; while walking through the instructions, check if the
@@ -193,13 +193,13 @@ not to have been used in preceeding instructions."
                                 (with-default (ClassicalVariable v-prime)
                                   (map:lookup instruction-map v-prime)))
                               vs)))))
-          map:Empty
+          [=>]
           instructions))
 
   (declare simplify-assignments (Assignments -> Assignments))
   (define (simplify-assignments (Assignments instructions first-fresh-index next-fresh-index))
     "Simplify `Assignments` to a sequence of instructions assigning only variables below the first fresh index."
-    (Assignments (iter:collect! (iter:filter! (compose (> first-fresh-index) fst)
+    (Assignments (iter:collect! (iter:filter! (fn (#[v _]) (> first-fresh-index v))
                                               (map:entries (fold-instructions instructions))))
                  first-fresh-index
                  next-fresh-index)))

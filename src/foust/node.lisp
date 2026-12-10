@@ -52,7 +52,7 @@ Preparations, Measurements, Frames, or Assignments.")
 
   (define-class (Factor :a)
     "A class for representing node types which are defined by a pair of anticommuting `Pauli`s."
-    (factor->pair (:a -> (Tuple Pauli Pauli)))))
+    (factor->pair (:a -> #[Pauli Pauli]))))
 
 (coalton-toplevel
 
@@ -65,20 +65,19 @@ Preparations, Measurements, Frames, or Assignments.")
 
   (define-instance (Into Rotation String)
     (define (into (Rotation p theta))
-      (mconcat (make-list "Rot[" (into p) ", " (into theta) "]"))))
+      (mconcat ["Rot[" (into p) ", " (into theta) "]"])))
 
   (define-type Rotation2
     "A `Rotation2` represents `exp[-i(θ/2)(cos(φ)P+sin(φ)Q)]` where `θ` and `φ` are the `Angle`s and `P` and `Q` are the `Pauli`s."
     (Rotation2 Pauli Pauli Angle Angle))
 
   (define-instance (Factor Rotation2)
-    (define (factor->pair (Rotation2 p q _ _)) (Tuple p q)))
+    (define (factor->pair (Rotation2 p q _ _)) #[p q]))
 
   (define-instance (Into Rotation2 String)
     (define (into (Rotation2 p q theta phi))
       (mconcat
-       (make-list
-        "Rot2[" (into p) ", " (into q) ", θ = " (into theta) ", φ = " (into phi) "]")))))
+       ["Rot2[" (into p) ", " (into q) ", θ = " (into theta) ", φ = " (into phi) "]"]))))
 
 (coalton-toplevel
 
@@ -91,11 +90,11 @@ This flexible representation of Preparations is convenient for stabilizer-based 
     (Preparation Pauli Pauli))
 
   (define-instance (Factor Preparation)
-    (define (factor->pair (Preparation p q)) (Tuple p q)))
+    (define (factor->pair (Preparation p q)) #[p q]))
 
   (define-instance (Into Preparation String)
     (define (into (Preparation  p q))
-      (mconcat (make-list "Prep[" (into p) ", " (into q) "]"))))
+      (mconcat ["Prep[" (into p) ", " (into q) "]"])))
 
   (define-type Measurement
     "A `Measurement` collapes the quantum state into an eigenstate of a `Pauli`, and stores 0 or 1 if the
@@ -108,7 +107,7 @@ resulting state is the (+1) or (-1) eigenstate, respectively."
 
   (define-instance (Into Measurement String)
     (define (into (Measurement p v))
-      (mconcat (make-list "Meas[" (into p) " -> c" (into v) "]")))))
+      (mconcat ["Meas[" (into p) " -> c" (into v) "]"]))))
 
 (coalton-toplevel
 
@@ -146,7 +145,7 @@ resulting state is the (+1) or (-1) eigenstate, respectively."
 
 (coalton-toplevel
 
-  (declare frame-node-> (Frame -> Node -> Node))
+  (declare frame-node-> (Frame * Node -> Node))
   (define (frame-node-> f n)
     "Conjugate `n` by pushing a `f` downstream."
     (match n
@@ -154,7 +153,7 @@ resulting state is the (+1) or (-1) eigenstate, respectively."
        ;; If `f` is U and `f-prime` is V, then we take (V)(U) ->
        ;; (U)(V') = (U)[(U+)(V)(U)] so we return the equivalent of
        ;; (U+)(V)(U).
-       (FrameNode (msum (make-list (frame-inverse f) f-prime f))))
+       (FrameNode (msum [(frame-inverse f) f-prime f])))
       ((AssignmentsNode _) n)
       ((RotationNode (Rotation p theta))
        (RotationNode (Rotation (frame-> f p) theta)))
@@ -167,7 +166,7 @@ resulting state is the (+1) or (-1) eigenstate, respectively."
 
 (coalton-toplevel
 
-  (declare node-pauli-commute? (Node -> Pauli -> Boolean))
+  (declare node-pauli-commute? (Node * Pauli -> Boolean))
   (define (node-pauli-commute? n p)
     "Does `n` commute with `p`?"
     (match n
@@ -177,135 +176,135 @@ resulting state is the (+1) or (-1) eigenstate, respectively."
       ((RotationNode (Rotation p-one _))
        (commute? p p-one))
       ((Rotation2Node (Rotation2 p-one q-one _ _))
-       (all (commute? p) (make-list p-one q-one)))
+       (all (fn (p-prime) (commute? p p-prime)) [p-one q-one]))
       ((PreparationNode (Preparation p-one q-one))
-       (all (commute? p) (make-list p-one q-one)))
+       (all (fn (p-prime) (commute? p p-prime)) [p-one q-one]))
       ((MeasurementNode (Measurement p-one _))
        (commute? p p-one))))
 
   (define-instance (Commute Node)
     (define (commute? n-one n-two)
-      (match (Tuple n-one n-two)
+      (match #[n-one n-two]
         ;; Frame Nodes
-        ((Tuple (FrameNode f-one) (FrameNode f-two))
+        (#[(FrameNode f-one) (FrameNode f-two)]
          (mcommute? f-one f-two))
-        ((Tuple (FrameNode _) _)
+        (#[(FrameNode _) _]
          (commute? n-two n-one))
         ;; Assignments Nodes
-        ((Tuple (AssignmentsNode a-one) (AssignmentsNode a-two))
+        (#[(AssignmentsNode a-one) (AssignmentsNode a-two)]
          (mcommute? a-one a-two))
-        ((Tuple (AssignmentsNode _) _) True)
+        (#[(AssignmentsNode _) _] True)
         ;; Pauli Nodes
-        ((Tuple (RotationNode (Rotation p _)) _)
+        (#[(RotationNode (Rotation p _)) _]
          (node-pauli-commute? n-two p))
-        ((Tuple (Rotation2Node (Rotation2 p q _ _)) _)
-         (all (node-pauli-commute? n-two) (make-list p q)))
-        ((Tuple (PreparationNode (Preparation p q)) _)
-         (all (node-pauli-commute? n-two) (make-list p q)))
-        ((Tuple (MeasurementNode (Measurement p _)) _)
+        (#[(Rotation2Node (Rotation2 p q _ _)) _]
+         (all (fn (p-prime) (node-pauli-commute? n-two p-prime)) [p q]))
+        (#[(PreparationNode (Preparation p q)) _]
+         (all (fn (p-prime) (node-pauli-commute? n-two p-prime)) [p q]))
+        (#[(MeasurementNode (Measurement p _)) _]
          (node-pauli-commute? n-two p))))))
 
 (coalton-toplevel
 
-  (declare merge-nodes (Node -> Node -> (Optional (Tuple Node Assignments))))
+  (declare merge-nodes (Node * Node -> (Optional #[Node Assignments])))
   (define (merge-nodes n-one n-two)
     "If `n-one` and `n-two` can be merged, merge them into a new `Node` and `Assignments`, otherwise return `None`."
-    (match (Tuple n-one n-two)
+    (match #[n-one n-two]
 
       ;; Compose frames.
-      ((Tuple (FrameNode f-one) (FrameNode f-two))
-       (Some (Tuple (FrameNode (<> f-two f-one)) (default))))
+      (#[(FrameNode f-one) (FrameNode f-two)]
+       (Some #[(FrameNode (<> f-two f-one)) (default)]))
       ;; Compose assignments.
-      ((Tuple (AssignmentsNode a-one) (AssignmentsNode a-two))
-       (Some (Tuple (AssignmentsNode (<> a-two a-one)) (default))))
+      (#[(AssignmentsNode a-one) (AssignmentsNode a-two)]
+       (Some #[(AssignmentsNode (<> a-two a-one)) (default)]))
       ;; Compose rotations whose axes are the same.
-      ((Tuple (RotationNode (Rotation p-one theta-one))
-              (RotationNode (Rotation p-two theta-two)))
+      (#[(RotationNode (Rotation p-one theta-one))
+         (RotationNode (Rotation p-two theta-two))]
        (if (== (get-pauli-operator-map p-one)
                (get-pauli-operator-map p-two))
            (let ((theta ((if (== (get-pauli-sign p-one) (get-pauli-sign p-two)) + -) theta-one theta-two)))
-             (Some (Tuple (match (angle-order theta)
-                            ((Some order) (FrameNode (frame-from-npi2-rotation p-one order)))
-                            ((None) (RotationNode (Rotation p-one theta))))
-                          (default))))
+             (Some #[(match (angle-order theta)
+                       ((Some order) (FrameNode (frame-from-npi2-rotation p-one order)))
+                       ((None) (RotationNode (Rotation p-one theta))))
+                     (default)]))
            None))
       ;; If the destabilizers are the same and the stabilizers comprise
       ;; the same `PauliOperator`s then remove the first preparation.
-      ((Tuple (PreparationNode (Preparation p-one q-one))
-              (PreparationNode (Preparation p-two q-two)))
+      (#[(PreparationNode (Preparation p-one q-one))
+         (PreparationNode (Preparation p-two q-two))]
        (if (and (== q-one q-two)
                 (== (get-pauli-operator-map p-one)
                     (get-pauli-operator-map p-two)))
-           (Some (Tuple n-two (default)))
+           (Some #[n-two (default)])
            None))
       ;; Measuring the same stabilizer? remove the second measurement
       ;; and resolve any sign discrepancy with an Assignments.
-      ((Tuple (MeasurementNode (Measurement p-one v-one))
-              (MeasurementNode (Measurement p-two v-two)))
+      (#[(MeasurementNode (Measurement p-one v-one))
+         (MeasurementNode (Measurement p-two v-two))]
        (if (== (get-pauli-operator-map p-one)
                (get-pauli-operator-map p-two))
-           (let ((e (ClassicalExpression (singleton v-one) (/= (get-pauli-sign p-one)
-                                                               (get-pauli-sign p-two)))))
-             (Some (Tuple n-one (add-instruction (default) (Tuple v-two e)))))
+           (let ((e (ClassicalExpression [v-one] (/= (get-pauli-sign p-one)
+                                                     (get-pauli-sign p-two)))))
+             (Some #[n-one (add-instruction (default) #[v-two e])]))
            None))
       ;; Compose Rotation2s which operate on the same axis.
-      ((Tuple (Rotation2Node (Rotation2 p-one q-one theta-one phi-one))
-              (Rotation2Node (Rotation2 p-two q-two theta-two phi-two)))
+      (#[(Rotation2Node (Rotation2 p-one q-one theta-one phi-one))
+         (Rotation2Node (Rotation2 p-two q-two theta-two phi-two))]
        (if (and (== (get-pauli-operator-map p-one)
                     (get-pauli-operator-map p-two))
                 (== (get-pauli-operator-map q-one)
                     (get-pauli-operator-map q-two)))
-           (match (Tuple (== (get-pauli-sign p-one) (get-pauli-sign p-two))
-                         (== (get-pauli-sign q-one) (get-pauli-sign q-two)))
-             ((Tuple (True) (True))
+           (match #[(== (get-pauli-sign p-one) (get-pauli-sign p-two))
+                    (== (get-pauli-sign q-one) (get-pauli-sign q-two))]
+             (#[(True) (True)]
               (cond
                 ((== phi-one phi-two)
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default)]))
                 ((== phi-one (+ (Angle 1/2) phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default)]))
                 (True None)))
-             ((Tuple (True) (False))
+             (#[(True) (False)]
               (cond
                 ((== phi-one (negate phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default)]))
                 ((== phi-one (- (Angle 1/2) phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default)]))
                 (True None)))
-             ((Tuple (False) (True))
+             (#[(False) (True)]
               (cond
                 ((== phi-one (negate phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default)]))
                 ((== phi-one (- (Angle 1/2) phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default)]))
                 (True None)))
-             ((Tuple (False) (False))
+             (#[(False) (False)]
               (cond
                 ((== phi-one phi-two)
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (- theta-one theta-two) phi-one)) (default)]))
                 ((== phi-one (+ (Angle 1/2) phi-two))
-                 (Some (Tuple (Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default))))
+                 (Some #[(Rotation2Node (Rotation2 p-one q-one (+ theta-one theta-two) phi-one)) (default)]))
                 (True None))))
            None))
 
       ;; A Rotation after a Preparation along the same axis will have
       ;; no effect, so remove it.
-      ((Tuple (PreparationNode (Preparation p-one _))
-              (RotationNode (Rotation p-two _)))
+      (#[(PreparationNode (Preparation p-one _))
+         (RotationNode (Rotation p-two _))]
        (if (== (get-pauli-operator-map p-one) (get-pauli-operator-map p-two))
-           (Some (Tuple n-one (default)))
+           (Some #[n-one (default)])
            None))
       ;; A Measurement after a Preparation can be handled directly
       ;; with an Assignments.
-      ((Tuple (PreparationNode (Preparation p-one _))
-              (MeasurementNode (Measurement p-two v)))
+      (#[(PreparationNode (Preparation p-one _))
+         (MeasurementNode (Measurement p-two v))]
        (if (== (get-pauli-operator-map p-one) (get-pauli-operator-map p-two))
            (let ((b (ClassicalBit (/= (get-pauli-sign p-one) (get-pauli-sign p-two)))))
-             (Some (Tuple n-one (add-instruction (default) (Tuple v b)))))
+             (Some #[n-one (add-instruction (default) #[v b])]))
            None))
       ;; A rotation before a measurement will have no effect.
-      ((Tuple (RotationNode (Rotation p-one _))
-              (MeasurementNode (Measurement p-two _)))
+      (#[(RotationNode (Rotation p-one _))
+         (MeasurementNode (Measurement p-two _))]
        (if (== (get-pauli-operator-map p-one) (get-pauli-operator-map p-two))
-           (Some (Tuple n-two (default)))
+           (Some #[n-two (default)])
            None))
       (_ None))))

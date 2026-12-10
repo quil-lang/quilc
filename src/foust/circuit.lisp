@@ -13,7 +13,7 @@
    #:cl-quil.foust/assignments
    #:cl-quil.foust/gate)
   (:local-nicknames
-   (#:list #:coalton-library/list))
+   (#:list #:coalton/list))
   (:export
    #:Circuit
    #:get-circuit-gates
@@ -37,30 +37,30 @@
   (define-type Circuit (Circuit (List Gate) Assignments))
 
   (define-instance (Default Circuit)
-    (define (default) (Circuit Nil (default))))
+    (define (default) (Circuit [] (default))))
 
   (declare get-circuit-gates (Circuit -> (List Gate)))
   (define (get-circuit-gates (Circuit gs _)) gs)
 
-  (declare set-circuit-gates (Circuit -> (List Gate) -> Circuit))
+  (declare set-circuit-gates (Circuit * (List Gate) -> Circuit))
   (define (set-circuit-gates (Circuit _ a) gs) (Circuit gs a))
 
-  (declare map-circuit-gates (((List Gate) -> (List Gate)) -> Circuit -> Circuit))
+  (declare map-circuit-gates (((List Gate) -> (List Gate)) * Circuit -> Circuit))
   (define (map-circuit-gates f (Circuit gs a)) (Circuit (f gs) a))
 
   (declare get-circuit-assignments (Circuit -> Assignments))
   (define (get-circuit-assignments (Circuit _ a)) a)
 
-  (declare set-circuit-assignments (Circuit -> Assignments -> Circuit))
+  (declare set-circuit-assignments (Circuit * Assignments -> Circuit))
   (define (set-circuit-assignments (Circuit gs _) a) (Circuit gs a))
 
-  (declare map-circuit-assignments ((Assignments -> Assignments) -> Circuit  -> Circuit))
+  (declare map-circuit-assignments ((Assignments -> Assignments) * Circuit  -> Circuit))
   (define (map-circuit-assignments f (Circuit gs a)) (Circuit gs (f a)))
 
-  (declare add-gate (Circuit -> Gate -> Circuit))
+  (declare add-gate (Circuit * Gate -> Circuit))
   (define (add-gate (Circuit gs a) g)
     "Add a `Gate` to the end of a `Circuit`."
-    (Circuit (list:append gs (singleton g)) a))
+    (Circuit (list:append gs [g]) a))
 
   (declare circuit-gate-count (Circuit -> UFix))
   (define (circuit-gate-count (Circuit gs _))
@@ -95,12 +95,12 @@
       (mconcat
        (list:intersperse
         (into #\newline)
-        (concat (make-list (make-list "┌───────────────────┐"
-                                      "│      Circuit      │"
-                                      "└───────────────────┘"
-                                      "┌──────"
-                                      (<> "│ Gates : " (into (length gs)))
-                                      (<> "│ TQEs  : " (into (list:countby tqe? gs)))
-                                      "└──────")
-                           (map into gs)
-                           (singleton (into a)))))))))
+        (concat [["┌───────────────────┐"
+                  "│      Circuit      │"
+                  "└───────────────────┘"
+                  "┌──────"
+                  (<> "│ Gates : " (into (length gs)))
+                  (<> "│ TQEs  : " (into (list:countby tqe? gs)))
+                  "└──────"]
+                 (map into gs)
+                 [(into a)]]))))))

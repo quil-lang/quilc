@@ -13,7 +13,7 @@
 
 (coalton-toplevel
 
-  (declare prime-mod-solution (Integer -> Integer -> Integer
+  (declare prime-mod-solution (Integer * Integer * Integer
                                        -> (Optional Integer)))
   (define (prime-mod-solution start end p)
     "For an integer P, find a solution to b^((p - 1)/2) ≡ 1 (mod p) with
@@ -59,7 +59,7 @@ by iterating over units less than or equal to X. See Lemma 10, (arXiv:1212.6253v
       (True None)))
 
   (declare maybe-find-t-candidate
-           (Integer -> Integer -> (Root2plex Integer)
+           (Integer * Integer * (Root2plex Integer)
                     -> (Optional (Cyclotomic8 Integer))))
   (define (maybe-find-t-candidate start end xi)
     "Given an ξ = a + b√2, where a is odd, b is even, ξ > 0, σ(ξ) > 0,

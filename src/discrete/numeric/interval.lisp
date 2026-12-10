@@ -61,6 +61,6 @@
              (Interval (* a l) (* a r))
              (Interval (* a r) (* a l)))))))
 
-  (declare interval-elem ((Num :a) (Ord :a) => (:a -> (Interval :a) -> Boolean)))
+  (declare interval-elem ((Num :a) (Ord :a) => (:a * (Interval :a) -> Boolean)))
   (define (interval-elem x interval)
     (and (<= (lower interval) x) (<= x (upper interval)))))

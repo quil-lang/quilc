@@ -44,15 +44,15 @@
         (let nat = single)
         ;; Pre-calculate the return value.
         (let natural = (+ 1 (match nat ((S m) (fromNat m)))))
-        ((the (:a -> :a -> UFix)
-              (fn (_x _y) natural)) nat))))
+        ((the ((S :a) -> (S :a) -> UFix)
+              (fn (_x) (fn (_y) natural))) nat))))
 
   (declare extract-single (Singleton :a => (:c :a) -> :a))
   (define (extract-single _)
     "Extracts the singleton from the right-most type."
     single)
 
-  (declare with-singleton (Singleton :a => :a -> (:c :a) -> (:c :a)))
+  (declare with-singleton (Singleton :a => :a * (:c :a) -> (:c :a)))
   (define (with-singleton _ p)
     "Carries over the singleton across constructors."
     p))

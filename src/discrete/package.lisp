@@ -6,10 +6,10 @@
   (:documentation "Numeric systems")
   (:use #:coalton
         #:coalton-prelude
-        #:coalton-library/math
+        #:coalton/math
         #:cl-quil.clifford)
-  #+sbcl (:import-from #:coalton-library/big-float #:Big-Float)
-  (:shadow #:coalton-library/list #:singleton)
+  #+sbcl (:import-from #:coalton/xmath/big-float #:Big-Float)
+  (:shadow #:coalton/list #:singleton)
   ;; utilities.lisp
   (:export
    #:RealFrac
@@ -133,7 +133,7 @@
   (:documentation "Linear operators")
   (:use #:coalton
         #:coalton-prelude
-        #:coalton-library/math
+        #:coalton/math
         #:cl-quil.discrete/numeric
         )
   ;; mat2.lisp
@@ -167,7 +167,7 @@
   (:documentation "Approximator for Rz gates")
   (:use #:coalton
         #:coalton-prelude
-        #:coalton-library/math
+        #:coalton/math
         #:cl-quil.discrete/numeric
         #:cl-quil.discrete/operators
         )
@@ -176,7 +176,7 @@
    #:generate-maform-output-with-double ; FUNCTION
    #:output-T^                          ; FUNCTION
    )
-  (:import-from #:coalton-library/big-float #:Big-Float)
+  (:import-from #:coalton/xmath/big-float #:Big-Float)
   (:local-nicknames
    (#:operators #:cl-quil.discrete/operators)))
 

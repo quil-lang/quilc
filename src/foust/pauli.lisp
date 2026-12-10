@@ -14,9 +14,9 @@ key <-> value pairs,  and a `Sign` to indicate a phase of +1 or -1.")
    #:cl-quil.foust/sign
    #:cl-quil.foust/pauli-operator)
   (:local-nicknames
-   (#:iter #:coalton-library/iterator)
-   (#:list #:coalton-library/list)
-   (#:map #:coalton-library/ord-map))
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
+   (#:map #:coalton/ordmap))
   (:export
    #:Commute
    #:commute?
@@ -52,17 +52,18 @@ key <-> value pairs,  and a `Sign` to indicate a phase of +1 or -1.")
 
 (coalton-toplevel
 
-  (define-type Pauli (%Pauli Sign (map:Map UFix PauliOperator)))
+  (define-type Pauli (%Pauli Sign (map:OrdMap UFix PauliOperator)))
 
-  (declare Pauli ((iter:IntoIterator :collection (Tuple UFix PauliOperator)) => Sign -> :collection -> Pauli))
+  (declare Pauli ((iter:IntoIterator :collection #[UFix PauliOperator]) => Sign * :collection -> Pauli))
   (define (Pauli sign operator-map)
     "Construct a `Pauli` from a `Sign` and a collection of qubit <-> `PauliOperator` pairs."
-    (%Pauli sign (iter:collect! (iter:filter! (compose (complement default?) snd) (iter:into-iter operator-map)))))
+    (%Pauli sign (iter:collect! (iter:filter! (fn (#[_ operator]) (not (default? operator)))
+                                              (iter:into-iter operator-map)))))
 
   (declare get-pauli-sign (Pauli -> Sign))
   (define (get-pauli-sign (%Pauli sign _)) sign)
 
-  (declare get-pauli-operator-map (Pauli -> (map:Map UFix PauliOperator)))
+  (declare get-pauli-operator-map (Pauli -> (map:OrdMap UFix PauliOperator)))
   (define (get-pauli-operator-map (%Pauli _ operator-map)) operator-map)
 
   (define-instance (Eq Pauli)
@@ -70,11 +71,11 @@ key <-> value pairs,  and a `Sign` to indicate a phase of +1 or -1.")
       (and (== sign-one sign-two) (== operator-map-one operator-map-two))))
 
   (define-instance (Default Pauli)
-    (define (default) (%Pauli Plus map:Empty))))
+    (define (default) (%Pauli Plus [=>]))))
 
 (coalton-toplevel
 
-  (declare get-pauli-operator-at (UFix -> Pauli -> PauliOperator))
+  (declare get-pauli-operator-at (UFix * Pauli -> PauliOperator))
   (define (get-pauli-operator-at qubit (%Pauli _ operator-map))
     "Return the `PauliOperator` assigned to the qubit specified."
     (defaulting-unwrap (map:lookup operator-map qubit)))
@@ -84,14 +85,14 @@ key <-> value pairs,  and a `Sign` to indicate a phase of +1 or -1.")
     "Return a `List` of the qubits to which a `Pauli` assigns non-identity operators."
     (iter:collect! (map:keys operator-map)))
 
-  (declare subpauli ((List UFix) -> Pauli -> Pauli))
+  (declare subpauli ((List UFix) * Pauli -> Pauli))
   (define (subpauli qubits (%Pauli sign operator-map))
     "Create a `Pauli` which operates only on the qubits in `qubits`,
 
 with the `Sign` and `PauliOperator`s from the given `Pauli`."
     (%Pauli sign (iter:collect!
                   (iter:filter!
-                   (compose (flip list:member qubits) fst)
+                   (fn (#[qubit _]) (list:member qubit qubits))
                    (map:entries operator-map))))))
 
 (coalton-toplevel
@@ -119,24 +120,24 @@ with the `Sign` and `PauliOperator`s from the given `Pauli`."
   (declare make-pauli-i (Sign -> Pauli))
   (define (make-pauli-i sign)
     "If `sign` is `Plus`, make the universal stabilizer +I, otherwise the universal destabilizer -I."
-    (%Pauli sign map:Empty))
+    (%Pauli sign [=>]))
 
-  (declare make-pauli-one (PauliOperator -> UFix -> Sign -> Pauli))
+  (declare make-pauli-one (PauliOperator * UFix * Sign -> Pauli))
   (define (make-pauli-one operator qubit sign)
     "Make a `Pauli` that acts on a single qubit."
-    (Pauli sign (singleton (Tuple qubit operator))))
+    (Pauli sign [#[qubit operator]]))
 
-  (declare make-pauli-two (PauliOperator -> PauliOperator -> UFix -> UFix -> Sign -> Pauli))
+  (declare make-pauli-two (PauliOperator * PauliOperator * UFix * UFix * Sign -> Pauli))
   (define (make-pauli-two operator-one operator-two qubit-one qubit-two sign)
     "Make a `Pauli` that acts on two qubits."
-    (Pauli sign (make-list (Tuple qubit-one operator-one) (Tuple qubit-two operator-two)))))
+    (Pauli sign [#[qubit-one operator-one] #[qubit-two operator-two]])))
 
 (coalton-toplevel
 
-  (declare pauli-product-phase (Pauli -> Pauli -> IFix))
+  (declare pauli-product-phase (Pauli * Pauli -> IFix))
   (define (pauli-product-phase p q)
     "Returns the phase of the product of two `Pauli`s. 1 -> 0, i -> 1, -1 -> 2, -i -> 3."
-    ((flip mod 4)
+    (mod
      (sum
       (cons (if (== (get-pauli-sign p) (get-pauli-sign q)) 0 2)
             ;; Every anti-cyclic pair of `PauliOperator`s contributes
@@ -151,9 +152,10 @@ with the `Sign` and `PauliOperator`s from the given `Pauli`."
                  ;; the operands are identity, so the contribution to
                  ;; the product phase is 0.
                  (list:intersection (get-pauli-support p)
-                                    (get-pauli-support q)))))))
+                                    (get-pauli-support q)))))
+     4))
 
-  (declare pauli-* (Pauli -> Pauli -> Pauli))
+  (declare pauli-* (Pauli * Pauli -> Pauli))
   (define (pauli-* p q)
     "If Q and Q commute, return the PQ, otherwise, return -iPQ.
 
@@ -164,9 +166,10 @@ This is the _Hermitian product_ which closes the group of Hermitian paulis."
      ;; (3). In the case that P and Q anticommute and PQ has a phase
      ;; of i, the Hermitian product -iPQ will have a phase of -i*i=1.
      (if (> 2 (pauli-product-phase p q)) Plus Minus)
-     (map (pair-with (fn (qubit)
-                       (pauli-operator-* (get-pauli-operator-at qubit p)
-                                         (get-pauli-operator-at qubit q))))
+     (map (fn (qubit)
+            #[qubit
+              (pauli-operator-* (get-pauli-operator-at qubit p)
+                                (get-pauli-operator-at qubit q))])
           (list:union (get-pauli-support p)
                       (get-pauli-support q)))))
 
@@ -180,31 +183,29 @@ This is the _Hermitian product_ which closes the group of Hermitian paulis."
 
   (define-instance (Into Pauli String)
   (define (into (%Pauli sign operator-map))
-    (if (== map:Empty operator-map)
-        (mconcat (make-list "(" (into sign) " I)"))
-        (mconcat (make-list
-                  "("
+    (if (== [=>] operator-map)
+        (mconcat ["(" (into sign) " I)"])
+        (mconcat ["("
                   (into sign)
-                  ((iter:fold! <> mempty)
-                   (map (fn ((Tuple qubit operator))
-                          (mconcat (make-list " " (into operator) (into qubit))))
-                        (map:entries operator-map)))
-                  ")")))))
+                  (iter:fold! <>
+                              mempty
+                              (map (fn (#[qubit operator])
+                                     (mconcat [" " (into operator) (into qubit)]))
+                                   (map:entries operator-map)))
+                  ")"]))))
 
-  (declare enumerate ((List :a) -> (List (Tuple UFix :a))))
+  (declare enumerate ((List :a) -> (List #[UFix :a])))
   (define (enumerate xs)
     (iter:collect! (iter:enumerate! (iter:into-iter xs))))
 
-  (define-instance (TryInto String Pauli String)
+  ;; Only `String`s of the form "_sign_PPPPP..PPPP" can be represented
+  ;; as `Pauli`s, e.g., "+IIXZZIY" for (+ X2 Z3 Z4 Y6), or "-ZIX" for
+  ;; (- Z0 X2).
+  (define-instance (TryInto String Pauli)
     (define (tryinto string-p)
-      (let ((cs (iter:collect! (coalton-library/string:chars string-p)))
-            (bad-input-err (Err "Only `String`s in the form \"_sign_PPPPP..PPPP\" can be represented as `Pauli`s,
-
-e.g., \"+IIXZZIY\" for (+ X2 Z3 Z4 Y6), or \"-ZIX\" for (- Z0 X2).")))
-        (match cs
-          ((Nil) bad-input-err)
-          ((Cons sign-c pauli-operators-cs)
-           (match (tryinto sign-c)
-             ((Err sign-err) (Err sign-err))
-             ((Ok sign-s)
-              (Ok (Pauli sign-s (enumerate (map (compose unwrap tryinto) pauli-operators-cs))))))))))))
+      (match (iter:collect! (coalton/string:chars string-p))
+        ((Nil) None)
+        ((Cons sign-c pauli-operators-cs)
+         (map (fn (sign-s)
+                (Pauli sign-s (enumerate (map (fn (c) (unwrap (tryinto c))) pauli-operators-cs))))
+              (tryinto sign-c)))))))

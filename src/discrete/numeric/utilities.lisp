@@ -17,6 +17,7 @@ generator that takes an N and returns a value between 0 and 1"
     (fn (n)
       (exact/ (expt-mod s (expt-mod 2 n lambda-m) m) m)))
 
+  (declare psuedo-random (Integer -> Fraction))
   (define psuedo-random
     "Given a N return a psuedo-random number between 0 and 1."
     (blum-blum-shub 11 23 3))
@@ -26,21 +27,21 @@ generator that takes an N and returns a value between 0 and 1"
     (invert (:a -> :a)))
 
   (define-class (ConstructComplex :a)
-    (makeComplex (:a -> :a -> (Complex :a)))
+    (makeComplex (:a * :a -> (Complex :a)))
     (complexReal (Complex :a -> :a))
     (complexImag (Complex :a -> :a)))
 
   (define-instance (Num :a => (ConstructComplex :a))
     (define (makeComplex a b)
-      (coalton-library/math/complex::%Complex a b))
+      (coalton/math/complex::%Complex a b))
     (define (complexReal a)
       (match a
-        ((coalton-library/math/complex::%Complex a _) a)))
+        ((coalton/math/complex::%Complex a _) a)))
     (define (complexImag a)
       (match a
-        ((coalton-library/math/complex::%Complex _ b) b))))
+        ((coalton/math/complex::%Complex _ b) b))))
 
-  (declare same-type (:a -> :a -> :a))
+  (declare same-type (:a * :a -> :a))
   (define (same-type _ x) x)
 
   (declare fraction->reciprocable (Reciprocable :a => Fraction -> :a))
@@ -71,7 +72,7 @@ generator that takes an N and returns a value between 0 and 1"
   (define-instance (ToFloat Single-Float)
     (define (toSingle x) x)
     (define (toDouble x)
-      (lisp Double-Float (x) (cl:coerce x 'cl:double-float)))
+      (lisp (-> Double-Float) (x) (cl:coerce x 'cl:double-float)))
     (define (toBig x)
       (into x)))
 
@@ -89,7 +90,7 @@ generator that takes an N and returns a value between 0 and 1"
       (fraction->reciprocable (to-fraction x)))
     (define (toBig x) x))
 
-  (declare expt-mod (Integer -> Integer -> Integer -> Integer))
+  (declare expt-mod (Integer * Integer * Integer -> Integer))
   (define (expt-mod a x n)
     "Defines a less naïve (mod (expt A X) N) for non-negative X N."
     (when (< x 0)
@@ -107,7 +108,7 @@ generator that takes an N and returns a value between 0 and 1"
                   result))))
       (expt-mod-rec (mod a n) x (mod 1 n))))
 
-  (declare exact-ilog (Integer -> Integer -> (Optional Integer)))
+  (declare exact-ilog (Integer * Integer -> (Optional Integer)))
   (define (exact-ilog b x)
     "Computes the logarithm with base B of X only if the result is an integer."
     (if (== 0 (mod b x))
@@ -151,7 +152,7 @@ fractions with denominators of 1, return the negative least common numerator."
 
   (declare smallest-dividing-exponent
            ((Functor :a) (Num (:a Integer)) (Reciprocable (:a Fraction)) =>
-            (:a Fraction) -> (:a Integer) -> (Optional Integer)))
+            (:a Fraction) * (:a Integer) -> (Optional Integer)))
   (define (smallest-dividing-exponent a b)
     "Find the smallest integer x such that AB^x has integer coefficients (SDE)."
     (let b-frac = (map (fn (x) (exact/ x 1)) b))
@@ -190,19 +191,19 @@ toInteger (canonical-factor x) = max({toInteger(x*u) | u is a unit})."
     (canonical-factor (:a -> :a))
     (euclid-norm (:a -> Integer))
     ;; Centered division for Ord (e.g. round/)
-    (euclid-div (:a -> :a -> :a))
+    (euclid-div (:a * :a -> :a))
     ;; Euclid's Algorithm using `euclid-mod' or equivantly more efficient.
-    (euclid-gcd (:a -> :a -> :a)))
+    (euclid-gcd (:a * :a -> :a)))
 
   (declare euclid-field-norm ((Num :a) => :a -> Integer))
   (define (euclid-field-norm x)
     (if (== x 0) 0 1))
 
-  (declare euclid-mod ((Factorable :a) => :a -> :a -> :a))
+  (declare euclid-mod ((Factorable :a) => :a * :a -> :a))
   (define (euclid-mod a b)
     (- a (* b (euclid-div a b))))
 
-  (declare general-gcd ((Factorable :a) => :a -> :a -> :a))
+  (declare general-gcd ((Factorable :a) => :a * :a -> :a))
   (define (general-gcd a b)
     "The \"greatest\" common denominator up to a unit (e.g. for integers this
 means it may be negative)."
@@ -210,7 +211,7 @@ means it may be negative)."
         (general-gcd b
                      (euclid-mod a b))))
 
-  (declare canonical-gcd ((Factorable :a) => :a -> :a -> :a))
+  (declare canonical-gcd ((Factorable :a) => :a * :a -> :a))
   (define (canonical-gcd a b)
     "The \"greatest\" common denominator up to a unit with `canonical-factor'
 deciding a factor equivalent by multiplication of units from `general-gcd'.

@@ -25,24 +25,24 @@ For example an N x N matrix has degree N."
 
   (define-class ((Scalar :v :s) => (Linear :v :s))
     "Defines scalar multiplication where (s* x (+ v u)) = (+ (s* x u) (s* x v))"
-    (s* (:s -> :v -> :v)))
+    (s* (:s * :v -> :v)))
 
-  (declare *s ((Linear :v :e) (Num :e) => (:v -> :e -> :v)))
+  (declare *s ((Linear :v :e) (Num :e) => (:v * :e -> :v)))
   (define (*s v s) (s* s v))
 
   (declare s/ ((Linear :v :e) (Reciprocable :e)
-               => (:e -> :v -> :v)))
+               => (:e * :v -> :v)))
   (define (s/ s v) (s* (/ 1 s) v))
 
   (declare /s ((Linear :v :e) (Reciprocable :e)
-               => (:v -> :e  -> :v)))
+               => (:v * :e -> :v)))
   (define (/s v s) (s/ s v))
 
   (define-class ((Linear :v :e) => (Inner :v :e))
     "An (indefinite) inner product that should satisfy:
     - (<.> x y) = (<.> y x)
     - (<.> z (+ (s* a x) (s* b y))) = (+ (*s (<.> z x) a) (*s (<.> z y) b)) "
-    (<.> (:v -> :v -> :e)))
+    (<.> (:v * :v -> :e)))
 
   ;; Note that normed spaces are a superset of definite inner product spaces.
   (define-class ((Linear :v :e) => (Normed :v :e))
@@ -72,9 +72,9 @@ positive-definite. Use `norm' for positive-definite cases."
     "A matrix; or something with a matrix representation."
     (rows ((:m :e) -> Integer))
     (cols ((:m :e) -> Integer))
-    (entry ((:m :e) -> Integer -> Integer -> :e))
-    (map-over-indices ((:a -> Integer -> Integer -> :b)
-                       -> (:m :a) -> (:m :b))))
+    (entry ((:m :e) * Integer * Integer -> :e))
+    (map-over-indices ((:a * Integer * Integer -> :b)
+                       * (:m :a) -> (:m :b))))
 
   (define-class (Composable :f :g :h)
     "Generalizes composition or application where (apply f g) = fg = f∘g, f(g).
@@ -83,11 +83,11 @@ linear transformation V → U, and f may similarly be a U → V or a vector in V
     ;; Can be thought of two ways
     ;;  - Convert :f into the function (:g -> :h)
     ;;  - Eval :f of :g to return :h
-    (apply (:f -> (:g -> :h))))
+    (apply (:f * :g -> :h)))
 
   (define-class (Action :a :b)
     "An action is a closed `apply' operation."
-    (act (:a -> :b -> :b)))
+    (act (:a * :b -> :b)))
 
   (define-class ((Action :a :a) => Identity :a)
     "The Composable identity element."
@@ -101,13 +101,13 @@ When safe-inverse is None, inverse may error."
 
   (define-instance ((Composable :f :x :x) => (Action :f :x))
     (define (act op v)
-      ((the (:a -> :a) (apply op)) v)))
+      (apply op v)))
 
-  ;; Ex: (coalton (act (+ 1) 1)) = 2
+  ;; Ex: (coalton (act (fn (x) (+ x 1)) 1)) = 2
   (define-instance (Composable (Arrow :b :c) (Arrow :a :b) (Arrow :a :c))
-    (define (apply f g x) (f (g x))))
+    (define (apply f g) (compose f g)))
 
-  ;; Ex: (coalton (act (+ 1) (+ 1) 1)) = 3
+  ;; Ex: (coalton ((act (fn (x) (+ x 1)) (fn (x) (+ x 1))) 1)) = 3
   (define-instance (Composable (Arrow :a :b) :a :b)
     (define (apply f x) (f x)))
 
@@ -115,19 +115,19 @@ When safe-inverse is None, inverse may error."
   ;; (define-instance (Identity (Arrow :a :a))
   ;;   (define identity (fn (x) x)))
 
-  (declare constructor-act ((Action (:a :e) (:v :e)) => (:a :e) -> (:v :e) -> (:v :e)))
+  (declare constructor-act ((Action (:a :e) (:v :e)) => (:a :e) * (:v :e) -> (:v :e)))
   (define (constructor-act a v)
     "Same as `act', but carries over constructed types."
     (act a v))
 
-  ;; Ex: (coalton ((@ (+ 2) (+ 1)) -3)) = 0
-  (declare @ ((Action :a :a) => :a -> :a -> :a))
+  ;; Ex: (coalton ((@ (fn (x) (+ x 2)) (fn (x) (+ x 1))) -3)) = 0
+  (declare @ ((Action :a :a) => :a * :a -> :a))
   (define (@ op v)
     "Composition forming a semigroup."
     (act op v))
 
-  ;; Ex: (coalton (@^ (+ 1) 3 1)) = 4
-  (declare @^ ((Identity :f) => (:f -> Integer -> :f)))
+  ;; Ex: (coalton ((@^ (fn (x) (+ x 1)) 3) 1)) = 4
+  (declare @^ ((Identity :f) => (:f * Integer -> :f)))
   (define (@^ f n)
     (let ((act-rec
             (fn (x n)
@@ -138,7 +138,7 @@ When safe-inverse is None, inverse may error."
           (error "Can't apply negative times.")
           (act-rec identity n))))
 
-  (declare @^^ ((Inverse :a) => (:a -> Integer -> :a)))
+  (declare @^^ ((Inverse :a) => (:a * Integer -> :a)))
   (define (@^^ f n)
     (if (< n 0)
         (@^ (inverse f) (negate n))
@@ -152,7 +152,7 @@ When safe-inverse is None, inverse may error."
 
   (define-instance ((Composable :a :b :c)
                     => (Composable (Optional :a) (Optional :b) (Optional :c)))
-    (define apply (liftA2 apply)))
+    (define (apply a b) (liftA2 apply a b)))
 
   (define-instance ((Composable :a :a :a) (Identity :a) (Action (Optional :a) (Optional :a))
                     => (Identity (Optional :a)))
@@ -170,7 +170,7 @@ When safe-inverse is None, inverse may error."
 Hermitian adjoint, or related involution - often notated †."
     (dagger (:a -> :a)))
 
-  (define-instance ((Num :a) (Dagger :a) (Complex :a)
+  (define-instance ((Num :a) (Dagger :a) (ComplexComponent :a)
                     => (Dagger (Complex :a)))
     (define (dagger a)
       "Standard complex conjugate: a + b i to a - b i"
@@ -200,7 +200,7 @@ Hermitian adjoint, or related involution - often notated †."
            ((Tr (:a :e) :e) (Action (:a :e) (:a :e))
             (Degreed (:a :e))
             (Dagger (:a :e)) (Num :e) (Dagger :e)
-            => ((:a :e) -> (:a :e) -> Boolean)))
+            => ((:a :e) * (:a :e) -> Boolean)))
   (define (projective-equivalence m n)
     "Checks two matrices are in the same projective class."
     ;; sqrt(1 - |trace (m @ n^†)|/(degree m)) = 0
@@ -216,7 +216,7 @@ Hermitian adjoint, or related involution - often notated †."
             => :a -> :b))
   (define (spectral-radius m)
     "Finds the spectral radius of a complex finite matrix."
-    (match (coalton-library/list:maximum
+    (match (coalton/list:maximum
             (map magnitude (eigenvalues m)))
       ((Some lambda) lambda)
       ;; Eigenvalue of empty matrix is 0
@@ -225,14 +225,14 @@ Hermitian adjoint, or related involution - often notated †."
   (declare spectral-distance
            ((Ord :b) (Elementary :b) (Matrix :m)
             (Eigen (:m (Complex :b)) (Complex :b))
-            => ((:m (Complex :b)) -> (:m (Complex :b)) -> :b)))
+            => ((:m (Complex :b)) * (:m (Complex :b)) -> :b)))
   (define (spectral-distance m n)
     (spectral-radius (liftA2 - m n)))
 
   (declare global-phase-invariant-distance
            ((Elementary :b) (Degreed :a) (Normed (Complex :b) :b)
             (Identity :a) (Dagger :a) (Tr :a (Complex :b))
-            => :a -> :a -> :b))
+            => :a * :a -> :b))
   (define (global-phase-invariant-distance m n)
     "Distance between two unitaries up to a phase."
     (sqrt (- 1 (/ ((the ((Complex :e) -> :e) norm)
@@ -244,7 +244,7 @@ Hermitian adjoint, or related involution - often notated †."
     (eigenvalues (:m -> (List :e))))
 
   (define (dimensions m)
-    (Tuple (rows m) (cols m)))
+    #[(rows m) (cols m)])
 
   (define (same-size? a b)
     (== (dimensions a) (dimensions b)))
@@ -261,12 +261,12 @@ Hermitian adjoint, or related involution - often notated †."
   ;;;; Implmentations
   ;;; Complex numbers
 
-  (define-instance ((Complex :e) (Num :e) (Num (Complex :e))
+  (define-instance ((ComplexComponent :e) (Num :e) (Num (Complex :e))
                     => (Linear (Complex :e) :e))
     (define (s* s v)
       (complex (* s (real-part v)) (* s (imag-part v)))))
 
-  (define-instance ((Linear (Complex :e) :e) (Complex :e)
+  (define-instance ((Linear (Complex :e) :e) (ComplexComponent :e)
                     => (Inner (Complex :e) :e))
     (define (<.> a b)
       (+ (* (real-part a) (real-part b)) (* (imag-part a) (imag-part b)))))

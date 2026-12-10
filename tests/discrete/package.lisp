@@ -18,13 +18,14 @@
   (:use #:coalton
         #:coalton-prelude
         #:coalton-testing
-        #:coalton-library/math
+        #:coalton/math
         #:cl-quil.discrete/numeric
         #:cl-quil.discrete/operators
         #:cl-quil.discrete/rz-approx
         )
   (:local-nicknames
-   (#:list #:coalton-library/list)
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
    (#:numeric #:cl-quil.discrete/numeric)
    (#:operator #:cl-quil.discrete/operators)
    (#:rz #:cl-quil.discrete/rz-approx)

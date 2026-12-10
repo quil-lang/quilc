@@ -29,8 +29,8 @@
 
   (define-instance (Num :a => (Semigroup (Circle :a)))
     (define (<> a b)
-      (match (Tuple a b)
-        ((Tuple (Circle a) (Circle b))
+      (match #[a b]
+        (#[(Circle a) (Circle b)]
          (Circle (+ a b))))))
 
   (define-instance (Num :a => (Monoid (Circle :a)))
@@ -41,7 +41,7 @@
     (define (invert a)
       (Circle (negate (fromCircle a)))))
 
-  (define-instance ((Elementary :a) (Elementary (Complex :a)) (Complex :a)
+  (define-instance ((Elementary :a) (ComplexComponent :a)
                     => (Circle (Circle :a) :a))
     (define (circleReal a)
       (sin (* (* 2 pi) (fromCircle a))))
@@ -64,8 +64,8 @@
 
   (define-instance (Semigroup RootUnity8)
     (define (<> a b)
-      (match (Tuple a b)
-        ((Tuple (RootUnity8 a) (RootUnity8 b))
+      (match #[a b]
+        (#[(RootUnity8 a) (RootUnity8 b)]
          (RootUnity8 (+ a b))))))
 
   (define-instance (Monoid RootUnity8)
@@ -78,8 +78,8 @@
 
   (define-instance (Eq RootUnity8)
     (define (== a b)
-      (match (Tuple a b)
-        ((Tuple (RootUnity8 a) (RootUnity8 b))
+      (match #[a b]
+        (#[(RootUnity8 a) (RootUnity8 b)]
          (== a b)))))
 
   (define-instance (Hash RootUnity8)
@@ -97,7 +97,8 @@
            (4 0)
            (5 (Root2plex 0 (Dyadic -1 1)))
            (6 -1)
-           (7 (Root2plex 0 (Dyadic -1 1)))))
+           (7 (Root2plex 0 (Dyadic -1 1)))
+           (_ (unreachable))))
     ;; Cos
     (define (circleReal a)
       (match (rootunity8->integer a)
@@ -108,7 +109,8 @@
            (4 -1)
            (5 (Root2plex 0 (Dyadic -1 1)))
            (6 0)
-           (7 (Root2plex 0 (Dyadic 1 1)))))
+           (7 (Root2plex 0 (Dyadic 1 1)))
+           (_ (unreachable))))
     (define (circleComplex a)
       (complex (circleReal a) (circleImag a))))
 
@@ -121,13 +123,14 @@
     (match a
       ((RootUnity4 a) a)))
 
+  (declare rootunity4->integer (RootUnity4 -> Integer))
   (define (rootunity4->integer a)
     (modulo->integer (rootunity4->modulo4 a)))
 
   (define-instance (Semigroup RootUnity4)
     (define (<> a b)
-      (match (Tuple a b)
-        ((Tuple (RootUnity4 a) (RootUnity4 b))
+      (match #[a b]
+        (#[(RootUnity4 a) (RootUnity4 b)]
          (RootUnity4 (+ a b))))))
 
   (define-instance (Monoid RootUnity4)
@@ -140,17 +143,21 @@
 
   (define-instance (Eq RootUnity4)
     (define (== a b)
-      (match (Tuple a b)
-        ((Tuple (RootUnity4 a) (RootUnity4 b))
+      (match #[a b]
+        (#[(RootUnity4 a) (RootUnity4 b)]
          (== a b)))))
 
   (define-instance (Hash RootUnity4)
     (define (hash a)
       (hash (rootunity4->modulo4 a))))
 
+  (declare rootunity4-plus-1 RootUnity4)
   (define rootunity4-plus-1 (RootUnity4 0))
+  (declare rootunity4-plus-i RootUnity4)
   (define rootunity4-plus-i (RootUnity4 1))
+  (declare rootunity4-minus-1 RootUnity4)
   (define rootunity4-minus-1 (RootUnity4 2))
+  (declare rootunity4-minus-i RootUnity4)
   (define rootunity4-minus-i (RootUnity4 3))
 
   (define-instance (Circle RootUnity4 Integer)

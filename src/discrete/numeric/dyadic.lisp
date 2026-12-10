@@ -41,9 +41,8 @@
     (define (proper x)
       (match x
         ((Dyadic n k)
-         (match (quotRem n (^ 2 k))
-           ((Tuple q r)
-            (Tuple q (Dyadic r k)))))))
+         (let (values q r) = (quotRem n (^ 2 k)))
+         (values q (Dyadic r k)))))
     (define (floor x)
       (floor (the Fraction (into x))))
     (define (ceiling x)
@@ -57,12 +56,12 @@
     (define (to-fraction x) (into x))
     (define (best-approx x) (into x)))
 
-  (declare dyadic-compare-function ((Integer -> Integer -> :a)
-                                    -> Dyadic -> Dyadic -> :a))
+  (declare dyadic-compare-function ((Integer * Integer -> :a)
+                                    * Dyadic * Dyadic -> :a))
   (define (dyadic-compare-function f a b)
-    (match (Tuple a b)
-      ((Tuple (Dyadic n k)
-              (Dyadic m j))
+    (match #[a b]
+      (#[(Dyadic n k)
+         (Dyadic m j)]
        ;; n / 2^k `f' m / 2^j
        ;; n 2^j `f' m 2^k
        ;; n 2^j / 2^l `f' m 2^k / 2^l
@@ -86,12 +85,12 @@
         ((Dyadic n k)
          (hash:combine-hashes (hash n) (hash k))))))
 
-  (declare dyadic-group-function ((Integer -> Integer -> Integer)
-                                  -> Dyadic -> Dyadic -> Dyadic))
+  (declare dyadic-group-function ((Integer * Integer -> Integer)
+                                  * Dyadic * Dyadic -> Dyadic))
   (define (dyadic-group-function f a b)
-    (match (Tuple a b)
-      ((Tuple (Dyadic n k)
-              (Dyadic m j))
+    (match #[a b]
+      (#[(Dyadic n k)
+         (Dyadic m j)]
        (if (> k j)
            (Dyadic (f n (bits:shift (- k j) m)) k)
            (Dyadic (f (bits:shift (- j k) n) m) j)))))
@@ -102,9 +101,9 @@
     (define (- a b)
       (dyadic-group-function - a b))
     (define (* a b)
-      (match (Tuple a b)
-        ((Tuple (Dyadic n k)
-                (Dyadic m j))
+      (match #[a b]
+        (#[(Dyadic n k)
+           (Dyadic m j)]
          (Dyadic (* n m) (+ j k)))))
     (define (fromInt x) (Dyadic x 0)))
 
@@ -128,7 +127,7 @@
   (define-instance (OneHalf Fraction)
     (define oneHalf (exact/ 1 2)))
 
-  (define-instance (Complex Dyadic)
+  (define-instance (ComplexComponent Dyadic)
     (define (complex a b)
       (makeComplex a b))
     (define (real-part a)

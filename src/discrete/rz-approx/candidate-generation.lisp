@@ -23,8 +23,8 @@ in (arXiv:1212.6253v2)"
     (+ 1 (floor a)))
 
   (declare lambda-scale
-           ((Root2plex Fraction) -> (Root2plex Fraction) ->
-            (Root2plex Fraction) -> (Root2plex Fraction) ->
+           ((Root2plex Fraction) * (Root2plex Fraction) *
+            (Root2plex Fraction) * (Root2plex Fraction) *
             Integer -> (Root2plex Integer)))
   (define (lambda-scale x y delta-x delta-y n)
     "Given an X=x, Y=y, DELTA-X=δ, DELTA-Y=Δ, and an integer N=n, return an
@@ -61,8 +61,8 @@ that (β, σ(β)) ∈ [λⁿx, λⁿx + λⁿδ] ⨉ [λ⁻ⁿy, λ⁻ⁿy + λ�
 
   (declare
    coverage-solution-in-zroot2
-   ((Root2plex Fraction) -> (Root2plex Fraction) ->
-    (Root2plex Fraction) -> (Root2plex Fraction) ->
+   ((Root2plex Fraction) * (Root2plex Fraction) *
+    (Root2plex Fraction) * (Root2plex Fraction) ->
     (Root2plex Integer)))
   (define (coverage-solution-in-zroot2 x y delta-x delta-y)
     "Given \"arbitrary\" reals X and Y and and interval lengths
@@ -124,7 +124,7 @@ corresponds to Lemma 17 (arXiv:1212.6253v2)."
        (error "Conditions not met in `interval-solution-in-zroot2'"))))
 
   (declare interval-solution
-           ((Interval (Root2plex Fraction)) ->
+           ((Interval (Root2plex Fraction)) *
             (Interval (Root2plex Fraction)) -> (Root2plex Integer)))
   (define (interval-solution x-set y-set)
     "Given intervals X-SET = [x₀ , x₁] and Y-SET = [y₀, y₁], let δ = x₁-x₀ and
@@ -138,8 +138,8 @@ corresponds to Lemma 17 (arXiv:1212.6253v2)."
 
   (declare rescaled-interval-solution
            (Boolean
-            -> (Interval (Root2plex Fraction))
-            -> (Interval (Root2plex Fraction))
+            * (Interval (Root2plex Fraction))
+            * (Interval (Root2plex Fraction))
             -> (Root2plex Integer)))
   (define (rescaled-interval-solution odd? x-set y-set)
     "Given intervals X-SET = [x₀ , x₁] and Y-SET = [y₀, y₁], let δ = x₁-x₀ and
@@ -185,7 +185,7 @@ to Corrolary 19 (arXiv:1212.6253v2)."
       ((Line _ b) b)))
 
   (declare line-from-points ((Reciprocable :a) =>
-                             (:a -> :a -> :a -> :a -> (Result :a (Line :a)))))
+                             (:a * :a * :a * :a -> (Result :a (Line :a)))))
   (define (line-from-points ax ay bx by)
     "Given two points (AX, AY) and (BX, BY), construct a line equation that
  passes through them given by y = mx+b and return a (Ok Line :a) with slope m
@@ -205,7 +205,7 @@ to Corrolary 19 (arXiv:1212.6253v2)."
           (Ok (Line slope i-intercept)))))
 
   (declare parallelogram-segment ((Reciprocable :a) =>
-                                  ((Result :a (Line :a)) -> :a -> :a -> :a)))
+                                  ((Result :a (Line :a)) * :a * :a -> :a)))
   (define (parallelogram-segment lin width y)
     "Construct a parallelogram parallel to a LIN with a WIDTH. Then for a given
  horizontal line of height Y return the offset by width intercepting x value
@@ -224,7 +224,7 @@ to Corrolary 19 (arXiv:1212.6253v2)."
 
   (declare decompose-basis-rotation
            ((Inner :a :b) (Normed :a :b) (Elementary :b)
-            => (:a -> :a -> :b -> (Tuple :a :a))))
+            => (:a * :a * :b -> #[:a :a])))
   (define (decompose-basis-rotation u u-orth l)
     "Given two orthogonal unit vectors U and U-ORTH on the unit circle, shorten
 the magnitude of U by a length L. Return the shorted vector and an orthogonal
@@ -234,13 +234,13 @@ rotation of the original vector U. That is:
     u_a = (ǁuǁ - l) û,
     u_b = sin (arccos ǁu_aǁ) ŭ
     Which should mean, u_a² + u_b² = 1.
-    Return (Tuple u_a u_b)"
+    Return #[u_a u_b]"
     (let u-a = (- (norm u) l))
     ;; (sin (arccos x)) = √(1 - x²)
     (let u-b = (sqrt (- 1 (^ u-a 2))))
-    (Tuple (s* u-a u) (s* u-b u-orth)))
+    #[(s* u-a u) (s* u-b u-orth)])
 
-  (declare j-sub-interval (Fraction -> (Interval Fraction) -> Integer
+  (declare j-sub-interval (Fraction * (Interval Fraction) -> Integer
                                     -> (Interval Fraction)))
   (define (j-sub-interval l-rational y-interval)
     "Given an L-RATIONAL = ɛ²/4 and an interval Y-INTERVAL = [y_min, y_max],
@@ -258,21 +258,21 @@ where 1 < N ≤ ⌊4√2 /ɛ⌋. Note that y_(j + 1) - y_j = (y_max - y_min) / n
             (+ y-min (* (/ (fromInt j) (fromInt n)) (- y-max y-min)))))
       (interval-of-y (y-of (- n 1)))))
 
-  (declare x-mapping (Complex :a => Boolean -> Complex :a -> :a))
+  (declare x-mapping (ComplexComponent :a => Boolean -> Complex :a -> :a))
   (define (x-mapping rotate?)
     (if rotate?
         real-part
         imag-part))
 
-  (declare y-mapping (Complex :a => Boolean -> Complex :a -> :a))
+  (declare y-mapping (ComplexComponent :a => Boolean -> Complex :a -> :a))
   (define (y-mapping rotate?)
     (if rotate?
         imag-part
         real-part))
 
   (declare generate-u-candidate
-           ((Elementary :a) => ((:a -> Fraction) -> Integer ->
-                                :a -> :a -> Integer ->
+           ((Elementary :a) => ((:a -> Fraction) * Integer *
+                                :a * :a -> Integer ->
                                 (Complex (Root2plex Integer)))))
   (define (generate-u-candidate to-rational k epsilon theta)
     "For K ≥ C + log2(1/ɛ) with C = 5/2 + 2 log_2 (1 + √2), and EPSILON > 0,
@@ -309,7 +309,7 @@ Lemma 17 and this function corresponds to Theorem 22 in (arXiv:1212.6253v2)."
     ;; a + bi ↦ (b, a)
     ;; Else
     ;; a + bi ↦ (a, b)
-    (let x = (to-rational (x-mapping rotate? z)))
+    (let x = (to-rational ((x-mapping rotate?) z)))
     ;; (let y = (to-rational (y-mapping rotate? z)))
 
     ;; As `coverage-solutions-in-zroot2' requires positive inputs,
@@ -329,8 +329,8 @@ Lemma 17 and this function corresponds to Theorem 22 in (arXiv:1212.6253v2)."
 
     (let z-2 = (+ z-1 z-1-prime))
     (let z-3 = (- z-1 z-1-prime))
-    (let z-2-y = (to-rational (y-mapping rotate? z-2)))
-    (let z-3-y = (to-rational (y-mapping rotate? z-3)))
+    (let z-2-y = (to-rational ((y-mapping rotate?) z-2)))
+    (let z-3-y = (to-rational ((y-mapping rotate?) z-3)))
 
     ;; Note that proj_y corresponds to either Im or Re
     ;; Also if y is negated thenthe min and max are flipped
@@ -352,15 +352,15 @@ Lemma 17 and this function corresponds to Theorem 22 in (arXiv:1212.6253v2)."
     ;; Construct the line given by z2 and z3 (and z)
     (let lin =
       (the (Result (Root2plex Fraction) (Line (Root2plex Fraction)))
-           (line-from-points (into (to-rational (x-mapping rotate? z-2)))
+           (line-from-points (into (to-rational ((x-mapping rotate?) z-2)))
                              (into z-2-y)
-                             (into (to-rational (x-mapping rotate? z-3)))
+                             (into (to-rational ((x-mapping rotate?) z-3)))
                              (into z-3-y))))
 
     (fn (n)
       ;; I_j = [y_j, y_j + ɛ²/8] for j ∈ {0 .. n-1}
       ;; where y_j - y_min + j/n (y_max - y_min)
-      (let sub-interval = (j-sub-interval l-rational (Interval y-min y-max) n))
+      (let sub-interval = ((j-sub-interval l-rational (Interval y-min y-max)) n))
 
       ;; β ∈ [√2^k y_n, √2^k(y_j + ɛ²/8)]
       (let beta-interval =
@@ -385,18 +385,18 @@ Lemma 17 and this function corresponds to Theorem 22 in (arXiv:1212.6253v2)."
                     (not a-odd?) alpha-interval conj-interval))
 
       (let solution = (complex alpha beta))
-      (complex (x-mapping rotate? solution) (y-mapping rotate? solution))))
+      (complex ((x-mapping rotate?) solution) ((y-mapping rotate?) solution))))
 
   ;; Checks for the proof by construction
   (declare in-ball? ((Ord :f) (Num :f) (Inner (:v :f) :f)
-                     => (:v :f) -> :f -> Boolean))
+                     => (:v :f) * :f -> Boolean))
   (define (in-ball? v r)
     "Checks if a vector is in the closed unit disk, ball, etc."
     (<= (<.> v v) r))
 
   (declare in-epsilon-region?
            ((Inner (:v :f) :f) (Ord :f) (Reciprocable :f)
-            => (:v :f) -> (:v :f) -> :f -> Boolean))
+            => (:v :f) * (:v :f) * :f -> Boolean))
   (define (in-epsilon-region? u z epsilon)
     (and (in-ball? u 1)
          (>= (abs (<.> u z)) (- 1 (/ (^ epsilon 2) 2))))))

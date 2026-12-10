@@ -44,7 +44,7 @@
                   ((Nil) bs)
                   ((Cons a as)
                    (inner as (backwards-snoc bs (into a))))))))
-        (inner list (Backwards Nil)))))
+        (inner list (Backwards [])))))
 
   (define-instance ((Into :a :b) => (into (Backwards List :a) (List :b)))
     (define (into rlist)
