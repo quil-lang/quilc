@@ -27,10 +27,10 @@
     (match a
       ((%Modulo a) a)))
 
-  (declare %to-modulo (Nat :a => :a -> Integer -> (Modulo :a)))
+  (declare %to-modulo (Nat :a => :a * Integer -> (Modulo :a)))
   (define (%to-modulo nat a)
     (let b = (mod (fromInt a) (fromNat nat)))
-    (%Modulo (lisp UFix (b) b)))
+    (%Modulo (lisp (-> UFix) (b) b)))
 
   (declare modulo ((Nat :n) (Integral :a) => :a -> (Modulo :n)))
   (define (modulo n)
@@ -68,18 +68,18 @@
       (<=> (%from-modulo a) (%from-modulo b))))
 
   (declare %modulo-64-times
-           (Nat :a => :a -> UFix -> Modulo :a -> Modulo :a -> Modulo :a))
+           (Nat :a => :a * UFix * Modulo :a * Modulo :a -> Modulo :a))
   (define (%modulo-64-times _ n a-mod b-mod)
     "With A-MOD and B-MOD less than or equal to N<64, compute (mod (* A B) N)"
     ;; We are gaurenteed U16 as the elements are less than 64^2
-    (let to-u16 = (fn (x) (lisp U16 (x) x)))
+    (let to-u16 = (fn (x) (lisp (-> U16) (x) x)))
     (let m = (to-u16 n))
     (let a = (to-u16 (modulo->ufix a-mod)))
     (let b = (to-u16 (modulo->ufix b-mod)))
     ;; We need a 64-bit float for N<64 modular multiplication
     (let x = (the Double-Float (into a)))
     (let y = (* x (into b)))
-    (let c = (lisp U16 (y m)
+    (let c = (lisp (-> U16) (y m)
                (cl:nth-value 0 (cl:floor y m))))
     (let ab = (* a b))
     (let cm = (* c m))
@@ -88,13 +88,13 @@
         (modulo (- ab cm))
         (modulo (- (- m ab) cm))))
 
-  (declare %modulo-times (Nat :a => :a -> Modulo :a -> Modulo :a -> Modulo :a))
+  (declare %modulo-times (Nat :a => :a * Modulo :a * Modulo :a -> Modulo :a))
   (define (%modulo-times _ a b)
     "Equals (mod (* A B) n) where n = (fromNat (extract-single a))."
     (modulo (* (modulo->ufix a) (modulo->ufix b))))
 
   (declare %modulo-minus
-           (Nat :a => :a -> UFix -> (Modulo :a) -> (Modulo :a) -> (Modulo :a)))
+           (Nat :a => :a * UFix * (Modulo :a) * (Modulo :a) -> (Modulo :a)))
   (define (%modulo-minus _ m a-mod b-mod)
     "Equals (mod (- A-MOD B-MOD) n) where n = (fromNat (extract-single A-MOD))."
     (let a = (%from-modulo a-mod))
@@ -105,7 +105,7 @@
          (+ a (- m b)))))
 
   (declare %modulo-plus (Nat :a => :a
-                             -> UFix -> Modulo :a ->  Modulo :a -> Modulo :a))
+                             * UFix * Modulo :a *  Modulo :a -> Modulo :a))
   (define (%modulo-plus _ m a-mod b-mod)
     "Equals (mod (+ A-MOD B-MOD) n) where n = (fromNat (extract-single A-MOD))."
     (let a = (%from-modulo a-mod))
@@ -121,19 +121,19 @@
       (progn
         (let nat = single)
         (let n = (fromNat nat))
-        (%modulo-plus nat n)))
+        (fn (a b) (%modulo-plus nat n a b))))
     (define -
       (progn
         (let nat = single)
         (let n = (fromNat nat))
-        (%modulo-minus nat n)))
+        (fn (a b) (%modulo-minus nat n a b))))
     (define *
       (progn
        (let nat = single)
        (let n = (fromNat nat))
        (cond
-         ((< n 64) (%modulo-64-times nat n))
-         (True (%modulo-times nat)))))
+         ((< n 64) (fn (a b) (%modulo-64-times nat n a b)))
+         (True (fn (a b) (%modulo-times nat a b))))))
     (define fromInt modulo))
 
   (define-instance (Nat :a => (Remainder (Modulo :a)))
@@ -142,12 +142,12 @@
     (define (rem a b)
       (%Modulo (rem (%from-modulo a) (%from-modulo b))))
     (define (quotRem a b)
-      (match (quotRem (%from-modulo a) (%from-modulo b))
-        ((Tuple a b) (Tuple (%Modulo a) (%Modulo b)))))
+      (let (values q r) = (quotRem (%from-modulo a) (%from-modulo b)))
+      (values (%Modulo q) (%Modulo r)))
     (define (div a b)
       (%Modulo (div (%from-modulo a) (%from-modulo b))))
     (define (mod a b)
       (%Modulo (mod (%from-modulo a) (%from-modulo b))))
     (define (divMod a b)
-      (match (divMod (%from-modulo a) (%from-modulo b))
-        ((Tuple a b) (Tuple (%Modulo a) (%Modulo b)))))))
+      (let (values d m) = (divMod (%from-modulo a) (%from-modulo b)))
+      (values (%Modulo d) (%Modulo m)))))

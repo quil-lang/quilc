@@ -14,10 +14,10 @@
    #:cl-quil.foust/gate
    #:cl-quil.foust/graph)
   (:local-nicknames
-   (#:bits #:coalton-library/bits)
-   (#:iter #:coalton-library/iterator)
-   (#:list #:coalton-library/list)
-   (#:map #:coalton-library/ord-map))
+   (#:bits #:coalton/bits)
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
+   (#:map #:coalton/ordmap))
   (:export
    #:row-cost
    #:get-row-costs
@@ -52,25 +52,26 @@
           (error "`singlet-cost` encountered the Identity `Pauli`.")
           (1- support))))
 
-  (declare factor-support (Pauli -> Pauli -> (Tuple UFix UFix)))
+  (declare factor-support (Pauli * Pauli -> #[UFix UFix]))
   (define (factor-support p q)
     "Return the number of qubits on which P or Q operate, and the
 
 number of qubits to which P and Q assign anti-commuting Pauli operators."
     (let ((operator-pairs (map (fn (qubit)
-                                       (Tuple (get-pauli-operator-at qubit p)
-                                              (get-pauli-operator-at qubit q)))
+                                       #[(get-pauli-operator-at qubit p)
+                                         (get-pauli-operator-at qubit q)])
                                      (list:union (get-pauli-support p)
                                                  (get-pauli-support q)))))
-      (Tuple
-       ;; weak support = number of qubits on which either P or Q
-       ;; operates.
-       (length operator-pairs)
-       ;; strong support = number of qubits for which P and Q assign
-       ;; anti-commuting Pauli operators.
-       (list:countby (complement (uncurry commute?)) operator-pairs))))
+      #[
+        ;; weak support = number of qubits on which either P or Q
+        ;; operates.
+        (length operator-pairs)
+        ;; strong support = number of qubits for which P and Q assign
+        ;; anti-commuting Pauli operators.
+        (list:countby (fn (#[p-operator q-operator]) (not (commute? p-operator q-operator)))
+                      operator-pairs)]))
 
-  (declare factor-cost (Pauli -> Pauli -> UFix))
+  (declare factor-cost (Pauli * Pauli -> UFix))
   (define (factor-cost p q)
     "Return the cost of a factor `Node`, given as a pair of anti-commuting `Pauli`s."
     ;; The cost of a factor `Node`, one defined by anti-commuting
@@ -79,13 +80,13 @@ number of qubits to which P and Q assign anti-commuting Pauli operators."
     ;; of qubits at which the `Pauli`s anti-commute. See
     ;; `foust/reduce` and the README for more details.
     (match (factor-support p q)
-      ((Tuple weak-support strong-support)
+      (#[weak-support strong-support]
        (+ (1- weak-support) (bits:shift -1 (1- strong-support)))))))
 
 (coalton-toplevel
 
-  (declare row-cost ((Tuple UFix (Tuple Pauli Pauli)) -> UFix))
-  (define (row-cost (Tuple row-index (Tuple p q)))
+  (declare row-cost (#[UFix #[Pauli Pauli]] -> UFix))
+  (define (row-cost #[row-index #[p q]])
     "Return the cost of a row of a `Frame`."
     ;; In addition to the cost of a row treated as a factor `Node`
     ;; (see above), the cost of a row depends on its index being the
@@ -96,15 +97,15 @@ number of qubits to which P and Q assign anti-commuting Pauli operators."
              (operator-q (get-pauli-operator-at row-index q)))
          (cond
            ;; This case requires a SWAP = 3 TQEs
-           ((conjoin (== operator-p) (== operator-q) I) 3)
+           ((and (== operator-p I) (== operator-q I)) 3)
            ;; This case requires a single TQE
            ((commute? operator-p operator-q) 1)
            (True 0)))))
 
-  (declare get-row-costs (Frame -> (map:Map UFix UFix)))
+  (declare get-row-costs (Frame -> (map:OrdMap UFix UFix)))
   (define (get-row-costs f)
     "Return the costs of all of the rows in a `Frame` as a `Map`."
-    (map:collect! (map (compose (map-fst fst) (pair-with row-cost))
+    (map:collect! (map (fn (row) #[(fst row) (row-cost row)])
                        (map:entries (get-frame-row-map f)))))
 
   (declare frame-cost (Frame -> UFix))
@@ -127,7 +128,7 @@ number of qubits to which P and Q assign anti-commuting Pauli operators."
 
 (coalton-toplevel
 
-  (declare delta-singlet-cost (Gate -> Pauli -> IFix))
+  (declare delta-singlet-cost (Gate * Pauli -> IFix))
   (define (delta-singlet-cost g p)
     "Compute the change in singlet `Node` cost upon the action of a TQE `Gate`."
     (match g
@@ -149,52 +150,52 @@ number of qubits to which P and Q assign anti-commuting Pauli operators."
 
 (coalton-toplevel
 
-  (declare delta-factor-cost (Gate -> Pauli -> Pauli -> IFix))
+  (declare delta-factor-cost (Gate * Pauli * Pauli -> IFix))
   (define (delta-factor-cost g p q)
     "Compute the change in factor `Node` cost upon the action of a TQE `Gate`."
     (match g
       ((TQE _ _ qubit-one qubit-two _)
        (let ((f (gate->frame (dagger-tqe g)))
+             (restrict (fn (p-prime) (subpauli [qubit-one qubit-two] p-prime)))
+             (conjugate (fn (p-prime) (frame-> f p-prime)))
              ;; Here, rather than matching many cases, we simply
              ;; consider a "subnode", looking only at the qubits affected
              ;; by the TQE, and compute the change in cost directly.
              ;; While it may be more efficient to match cases, as with
              ;; `delta-singlet-cost`, this operation still terminates
              ;; in constant time.
-             (old-subpaulis (bimap (subpauli (make-list qubit-one qubit-two))
-                                   (subpauli (make-list qubit-one qubit-two))
-                                   (Tuple p q)))
-             (new-subpaulis (bimap (frame-> f) (frame-> f) old-subpaulis)))
-         (match (Tuple (uncurry factor-support new-subpaulis)
-                       (uncurry factor-support old-subpaulis))
-           ((Tuple (Tuple new-weak-support new-strong-support)
-                   (Tuple old-weak-support old-strong-support))
+             (old-subpaulis (bimap restrict restrict #[p q]))
+             (new-subpaulis (bimap conjugate conjugate old-subpaulis)))
+         (match #[((uncurry factor-support) new-subpaulis)
+                  ((uncurry factor-support) old-subpaulis)]
+           (#[#[new-weak-support new-strong-support]
+              #[old-weak-support old-strong-support]]
             (+ (- (into new-weak-support) (into old-weak-support))
                (bits:shift -1 (- (into new-strong-support) (into old-strong-support))))))))
       (_ (error "Expected TQE Gate for delta-factor-cost.")))))
 
 (coalton-toplevel
 
-  (declare delta-row-cost (Gate -> (Tuple UFix (Tuple Pauli Pauli)) -> IFix))
-  (define (delta-row-cost g (Tuple row-index (Tuple p q)))
+  (declare delta-row-cost (Gate * #[UFix #[Pauli Pauli]] -> IFix))
+  (define (delta-row-cost g #[row-index #[p q]])
     "Compute the change in row cost upon the action of a TQE `Gate`."
     (match g
       ((TQE _ _ qubit-one qubit-two _)
-       (if (disjoin (== qubit-one) (== qubit-two) row-index)
+       (if (or (== qubit-one row-index) (== qubit-two row-index))
            (- (let ((f (gate->frame (dagger-tqe g))))
-                (into (row-cost (Tuple row-index (Tuple (frame-> f p) (frame-> f q))))))
-               (into (row-cost (Tuple row-index (Tuple p q)))))
+                (into (row-cost #[row-index #[(frame-> f p) (frame-> f q)]])))
+               (into (row-cost #[row-index #[p q]])))
            (delta-factor-cost g p q)))
       (_ (error "Expected TQE `Gate` for delta-row-cost."))))
 
-  (declare delta-frame-cost (Gate -> Frame -> IFix))
+  (declare delta-frame-cost (Gate * Frame -> IFix))
   (define (delta-frame-cost g f)
     "Compute the change in `Frame` cost upon action of a TQE `gate`."
-    (iter:sum! (map (delta-row-cost g) (map:entries (get-frame-row-map f))))))
+    (iter:sum! (map (fn (row) (delta-row-cost g row)) (map:entries (get-frame-row-map f))))))
 
 (coalton-toplevel
 
-  (declare delta-node-cost (Gate -> Node -> IFix))
+  (declare delta-node-cost (Gate * Node -> IFix))
   (define (delta-node-cost g n)
     "Compute the change in `Node` cost upon action of a TQE `Gate`."
     (match n
@@ -207,9 +208,12 @@ number of qubits to which P and Q assign anti-commuting Pauli operators."
 
 (coalton-toplevel
 
-  (declare gate-cost (Boolean -> Graph -> Gate -> IFix))
+  (declare gate-cost (Boolean * Graph * Gate -> IFix))
   (define (gate-cost preserve-state? (Graph _ node-map f _) g)
     "Calculate the cost of adding a TQE `Gate`, by pushing the associated `Frame` through the `Graph`."
     ;; The frame cost only matters if it will be synthesized in the preserve-state case.
-    (pipe (iter:sum! (map (compose (delta-node-cost g) fst) (map:values node-map)))
-          (if preserve-state? (+ (delta-frame-cost g f)) id))))
+    (let ((nodes-cost (iter:sum! (map (fn (#[n _]) (delta-node-cost g n))
+                                      (map:values-iter node-map)))))
+      (if preserve-state?
+          (+ (delta-frame-cost g f) nodes-cost)
+          nodes-cost))))

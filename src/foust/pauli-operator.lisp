@@ -30,12 +30,7 @@
 
   (define-class (Commute :a)
     "A class of types whose objects may or may not commute with one another."
-    (commute? (:a -> :a -> Boolean)))
-
-  (declare mcommute? ((Eq :a) (Semigroup :a) => :a -> :a -> Boolean))
-  (define (mcommute? a b)
-    "Does (a,b) equal (b,a)?"
-    (== (<> a b) (<> b a))))
+    (commute? (:a * :a -> Boolean))))
 
 (coalton-toplevel
 
@@ -46,11 +41,11 @@
 
   (define-instance (Eq PauliOperator)
     (define (== p q)
-      (match (Tuple p q)
-        ((Tuple (I) (I)) True)
-        ((Tuple (X) (X)) True)
-        ((Tuple (Y) (Y)) True)
-        ((Tuple (Z) (Z)) True)
+      (match #[p q]
+        (#[(I) (I)] True)
+        (#[(X) (X)] True)
+        (#[(Y) (Y)] True)
+        (#[(Z) (Z)] True)
         (_ False))))
 
   (define-instance (Default PauliOperator)
@@ -58,21 +53,21 @@
 
 (coalton-toplevel
 
-  (declare pauli-operator-* (PauliOperator -> PauliOperator -> PauliOperator))
+  (declare pauli-operator-* (PauliOperator * PauliOperator -> PauliOperator))
   (define (pauli-operator-* p q)
     "The product of two `PauliOperator`s, ignoring its phase."
-    (match (Tuple p q)
-      ((Tuple (I) _) q)
-      ((Tuple _ (I)) p)
-      ((Tuple (X) (X)) I)
-      ((Tuple (Y) (Y)) I)
-      ((Tuple (Z) (Z)) I)
-      ((Tuple (X) (Z)) Y)
-      ((Tuple (Z) (X)) Y)
-      ((Tuple (X) (Y)) Z)
-      ((Tuple (Y) (X)) Z)
-      ((Tuple (Y) (Z)) X)
-      ((Tuple (Z) (Y)) X)))
+    (match #[p q]
+      (#[(I) _] q)
+      (#[_ (I)] p)
+      (#[(X) (X)] I)
+      (#[(Y) (Y)] I)
+      (#[(Z) (Z)] I)
+      (#[(X) (Z)] Y)
+      (#[(Z) (X)] Y)
+      (#[(X) (Y)] Z)
+      (#[(Y) (X)] Z)
+      (#[(Y) (Z)] X)
+      (#[(Z) (Y)] X)))
 
   (define-instance (Semigroup PauliOperator)
     (define <> pauli-operator-*))
@@ -86,12 +81,12 @@
     (define (commute? p q)
       ;; Two `PauliOperator`s commute if and only if either at least
       ;; one of them is `I` or if they are the same `PauliOperator`.
-      (match (Tuple p q)
-        ((Tuple (I) _) True)
-        ((Tuple _ (I)) True)
-        ((Tuple (X) (X)) True)
-        ((Tuple (Y) (Y)) True)
-        ((Tuple (Z) (Z)) True)
+      (match #[p q]
+        (#[(I) _] True)
+        (#[_ (I)] True)
+        (#[(X) (X)] True)
+        (#[(Y) (Y)] True)
+        (#[(Z) (Z)] True)
         (_ False))))
 
   (declare next-pauli-operator (PauliOperator -> PauliOperator))
@@ -112,23 +107,23 @@
       ((Y) X)
       ((Z) Y)))
 
-  (declare levi-civita (PauliOperator -> PauliOperator -> IFix))
+  (declare levi-civita (PauliOperator * PauliOperator -> IFix))
   (define (levi-civita p q)
     "Return 0 if `p` and `q` commute, 1 if they are cyclic, and -1 if they are anti-cyclic,
 
 according to the cycle `X` -> `Y` -> `Z`."
-    (match (Tuple p q)
-      ((Tuple (I) _) 0)
-      ((Tuple _ (I)) 0)
-      ((Tuple (X) (X)) 0)
-      ((Tuple (Y) (Y)) 0)
-      ((Tuple (Z) (Z)) 0)
-      ((Tuple (X) (Y)) 1)
-      ((Tuple (Y) (Z)) 1)
-      ((Tuple (Z) (X)) 1)
-      ((Tuple (Z) (Y)) -1)
-      ((Tuple (Y) (X)) -1)
-      ((Tuple (X) (Z)) -1))))
+    (match #[p q]
+      (#[(I) _] 0)
+      (#[_ (I)] 0)
+      (#[(X) (X)] 0)
+      (#[(Y) (Y)] 0)
+      (#[(Z) (Z)] 0)
+      (#[(X) (Y)] 1)
+      (#[(Y) (Z)] 1)
+      (#[(Z) (X)] 1)
+      (#[(Z) (Y)] -1)
+      (#[(Y) (X)] -1)
+      (#[(X) (Z)] -1))))
 
 (coalton-toplevel
 
@@ -148,13 +143,11 @@ according to the cycle `X` -> `Y` -> `Z`."
         ((Y) "Y")
         ((Z) "Z"))))
 
-  (define-instance (TryInto Char PauliOperator String)
+  (define-instance (TryInto Char PauliOperator)
     (define (tryinto char)
       (match char
-        (#\I (Ok I))
-        (#\X (Ok X))
-        (#\Y (Ok Y))
-        (#\Z (Ok Z))
-        (_ (Err (mconcat (make-list "`Char` #\\" (into char) " cannot be represented as a `PauliOperator`.
-
-Only the `Char`s #\\I, #\\X, #\\Y, and #\\Z can be represented as `PauliOperator`s."))))))))
+        (#\I (Some I))
+        (#\X (Some X))
+        (#\Y (Some Y))
+        (#\Z (Some Z))
+        (_ None)))))

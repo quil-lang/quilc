@@ -20,8 +20,8 @@
     (match m
       ((Rz theta) theta)))
 
-  (define-instance ((Elementary :a) (Elementary (Complex :a))
-                    (Complex :a) (Reciprocable :a)
+  (define-instance ((Elementary :a)
+                    (ComplexComponent :a) (Reciprocable :a)
                     => (Into (Rz :a) (Mat2 (Complex :a))))
     (define (into m)
       (match m
@@ -48,9 +48,9 @@
       ;; det = 1
       (Some (inverse m))))
 
-  (define-instance ((Complex :a) (Dagger :a) (Reciprocable :a)
-                    (Elementary (Complex :a))
+  (define-instance ((ComplexComponent :a) (Dagger :a) (Reciprocable :a)
+                    (Elementary :a)
                     => (Eigen (Rz (Complex :a)) (Complex :a)))
     (define (eigenvalues m)
-      (make-list (exp (* (complex 0 (/ -1 2)) (rz-angle m)))
-                 (exp (* (complex 0 (/ 1 2)) (rz-angle m)))))))
+      [(exp (* (complex 0 (/ -1 2)) (rz-angle m)))
+       (exp (* (complex 0 (/ 1 2)) (rz-angle m)))])))

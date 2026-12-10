@@ -11,7 +11,7 @@ and a `foust` which takes `preserve-state` as a parameter.")
    #:coalton
    #:coalton-prelude)
   (:import-from
-   #:coalton-library/math/integral
+   #:coalton/math/integral
    #:divmod)
   (:use
    #:cl-quil.foust/pauli
@@ -29,6 +29,7 @@ and a `foust` which takes `preserve-state` as a parameter.")
    #:X
    #:Y
    #:Z
+   #:next-pauli-operator
    #:Sign
    #:Plus
    #:Minus
@@ -52,6 +53,7 @@ and a `foust` which takes `preserve-state` as a parameter.")
    #:frame-from-npi2-rotation
    #:Assignments
    #:get-assignments-instructions
+   #:ClassicalExpression
    #:get-classical-expression-variables
    #:get-classical-expression-bit
    #:Gate
@@ -75,6 +77,7 @@ and a `foust` which takes `preserve-state` as a parameter.")
    #:MeasMult
    #:make-tqe
    #:gate->frame
+   #:get-gate-qubits
    #:Circuit
    #:get-circuit-gates
    #:set-circuit-gates
@@ -93,38 +96,34 @@ and a `foust` which takes `preserve-state` as a parameter.")
 
 (coalton-toplevel
 
-  (declare releasing-foust ((Gate -> (Tuple (List Gate) Frame))
-                            -> (Gate -> IFix)
-                            -> (UFix -> UFix -> Boolean)
-                            -> Circuit
+  (declare releasing-foust ((Gate -> #[(List Gate) Frame])
+                            * (Gate -> IFix)
+                            * (UFix * UFix -> Boolean)
+                            * Circuit
                             -> Circuit
                             ))
   (define (releasing-foust corrections clifford-costs then-swap?? c)
     "Foust a `Circuit, releasing the quantum state for additional optimizations."
-    (pipe c
-          circuit->graph
-          (optimize-graph False clifford-costs)
-          (graph->circuit False corrections clifford-costs then-swap??)))
+    (graph->circuit False corrections clifford-costs then-swap??
+                    (optimize-graph False clifford-costs (circuit->graph c))))
 
-  (declare preserving-foust ((Gate -> (Tuple (List Gate) Frame))
-                             -> (Gate -> IFix)
-                             -> (UFix -> UFix -> Boolean)
-                             -> Circuit
+  (declare preserving-foust ((Gate -> #[(List Gate) Frame])
+                             * (Gate -> IFix)
+                             * (UFix * UFix -> Boolean)
+                             * Circuit
                              -> Circuit
                              ))
   (define (preserving-foust corrections clifford-costs then-swap?? c)
     "Foust a `Circuit`, preserving the quantum state for future compution."
-    (pipe c
-          circuit->graph
-          (optimize-graph True clifford-costs)
-          (graph->circuit True corrections clifford-costs then-swap??)))
+    (graph->circuit True corrections clifford-costs then-swap??
+                    (optimize-graph True clifford-costs (circuit->graph c))))
 
 
   (declare foust (Boolean
-                  -> (Gate -> (Tuple (List Gate) Frame))
-                  -> (Gate -> IFix)
-                  -> (UFix -> UFix -> Boolean)
-                  -> Circuit
+                  * (Gate -> #[(List Gate) Frame])
+                  * (Gate -> IFix)
+                  * (UFix * UFix -> Boolean)
+                  * Circuit
                   -> Circuit))
   (define (foust preserve-state? corrections clifford-costs then-swap?? c)
     "Foust a `Circuit`.
@@ -141,7 +140,7 @@ and a `foust` which takes `preserve-state` as a parameter.")
     operates by replacing a Clifford `Gate` with a `List` of `Gate`s followed by a `Frame`.
     The `Frame` will be \"pushed\" back into `Foust` for further optimizations. For example,
     if Prep(+Z) is desired and Prep(-X) is encountered, then `corrections` should return
-    `(Tuple (singleton (Prep Plus Z X qubit)) (frame-from-s True Y qubit))`.
+    `#[[(Prep Plus Z X qubit)] (frame-from-s True Y qubit)]`.
 
 `clifford-costs`
   : This user-defined function operates on TQE gates whenever they are used for reduction.

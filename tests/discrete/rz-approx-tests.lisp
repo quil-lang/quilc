@@ -4,6 +4,8 @@
 
 (cl:in-package #:cl-quil.discrete-coalton-tests)
 
+(named-readtables:in-readtable coalton:coalton)
+
 ;;; Tests solver found in src/discrete/rz-approx/
 
 (coalton-toplevel
@@ -95,11 +97,11 @@
     (map (rz::j-sub-interval (best-approx (/ (^ epsilon 2) 8))
                              y-interval)
          (list:range 1 n-max)))
-  (map
+  (iter:for-each!
    (fn (interval)
      (is (and (< (interval-distance interval) c)
               (> (interval-distance interval) 0))))
-   sub-intervals)
+   (iter:into-iter sub-intervals))
 
   (is (== (fromInt n-max) (list:length sub-intervals))))
 
@@ -107,7 +109,7 @@
 
 (coalton-toplevel
   (declare valid-k-epsilon
-           ((Elementary :a) (Ord :a) => (Integer -> :a -> Boolean)))
+           ((Elementary :a) (Ord :a) => (Integer * :a -> Boolean)))
   (define (valid-k-epsilon k epsilon)
     ;; C = 5/2 + 2 log_2 (1 + √2)
     (let c = (+ (/ 5  2) (log 2 (+ 1 (sqrt 2)))))
@@ -118,9 +120,9 @@
          (>= (fromInt k) min-k)))
 
   (declare verify-u-candidate ((Elementary :a) (Rational :a)
-                               => Integer -> :a -> :a
-                               -> (Complex (Root2Plex Integer))
-                               -> Unit))
+                               => Integer * :a * :a
+                               * (Complex (Root2Plex Integer))
+                               -> Void))
   (define (verify-u-candidate k epsilon theta u)
     "Checks if U is a valid candidate for a given K, EPSILON, and THETA.
 Corresponds to Lemma 21 (Selinger, 2014)."
@@ -141,7 +143,7 @@ Corresponds to Lemma 21 (Selinger, 2014)."
 
   (declare test-generate-u-candidates
            ((Rational :a) (Elementary :a) =>
-            (:a -> :a -> Unit)))
+            (:a * :a -> Void)))
   (define (test-generate-u-candidates epsilon theta)
     (let c = (+ (/ 5 2) (* 2 (log 2 (+ 1 (sqrt 2))))))
     (let k = (ceiling (+ c (* 2 (log 2 (^^ epsilon -1))))))
@@ -163,7 +165,8 @@ Corresponds to Lemma 21 (Selinger, 2014)."
       (map (rz::generate-u-candidate best-approx k epsilon theta)
            (list:range 1 n-max)))
 
-    (map (verify-u-candidate k epsilon theta) candidates)
+    (iter:for-each! (fn (u) (verify-u-candidate k epsilon theta u))
+                    (iter:into-iter candidates))
     (is (== (fromInt n-max) (list:length candidates)))))
 
 (define-test generate-u-candidates ()
@@ -213,17 +216,17 @@ Corresponds to Lemma 21 (Selinger, 2014)."
     (ma-normal-form-check unitary)))
 
 (define-test exact-synthesis ()
-  (is (hadamardt-synthesis-check (make-list HT-H)))
-  (is (hadamardt-synthesis-check (make-list (HT-T^^ 10))))
+  (is (hadamardt-synthesis-check [HT-H]))
+  (is (hadamardt-synthesis-check [(HT-T^^ 10)]))
   (is (hadamardt-synthesis-check (map (fn (_) HT-H) (list:range 0 10))))
-  (is (hadamardt-synthesis-check (make-list  (HT-T^^ 3) HT-H)))
-  (is (hadamardt-synthesis-check (make-list HT-H (HT-T^^ 2) HT-H)))
+  (is (hadamardt-synthesis-check [(HT-T^^ 3) HT-H]))
+  (is (hadamardt-synthesis-check [HT-H (HT-T^^ 2) HT-H]))
   (is (hadamardt-synthesis-check
-       (make-list HT-H (HT-T^^ 1) HT-H (HT-T^^ 2)
-                  HT-H (HT-T^^ 3) HT-H (HT-T^^ 4))))
-  (is (hadamardt-synthesis-check (make-list HT-H (HT-T^^ 0))))
+       [HT-H (HT-T^^ 1) HT-H (HT-T^^ 2)
+        HT-H (HT-T^^ 3) HT-H (HT-T^^ 4)]))
+  (is (hadamardt-synthesis-check [HT-H (HT-T^^ 0)]))
   (is (hadamardt-synthesis-check
-       (make-list HT-H HT-H (HT-T^^ 2) (HT-T^^ 0)))))
+       [HT-H HT-H (HT-T^^ 2) (HT-T^^ 0)])))
 
 ;;; Test final candidate result
 
@@ -234,7 +237,7 @@ Corresponds to Lemma 21 (Selinger, 2014)."
               (the (Mat2 (Cyclotomic8 Dyadic))
                    (into a)))))
 
-  (declare candidate-check (Integer -> Double-Float -> Double-Float -> Boolean))
+  (declare candidate-check (Integer * Double-Float * Double-Float -> Boolean))
   (define (candidate-check attempts epsilon theta)
     (match (rz::generate-solution attempts epsilon theta)
       ((Some a)
@@ -260,7 +263,7 @@ Corresponds to Lemma 21 (Selinger, 2014)."
 
 (coalton-toplevel
   (declare solution-check
-           (Double-Float -> Double-Float -> (List OutputGate1) -> Boolean))
+           (Double-Float * Double-Float * (List OutputGate1) -> Boolean))
   (define (solution-check theta epsilon outputgates)
     (>= epsilon
         (global-phase-invariant-distance
@@ -283,10 +286,10 @@ Corresponds to Lemma 21 (Selinger, 2014)."
      (the (List OutputGate1) (output-T^ n)))))
 
 (define-test discretize-rz-helpers ()
-  (map (fn (n) (is (solution-check-pi n)))
-       (range 0 16))
-  (map (fn (n) (is (solution-check-float
-                    (* (* 2 pi) (sin (fromInt n)))
-                    (^^ (fromInt n) -2))))
-       (range 2 30))
+  (iter:for-each! (fn (n) (is (solution-check-pi n)))
+                  (iter:into-iter (range 0 16)))
+  (iter:for-each! (fn (n) (is (solution-check-float
+                               (* (* 2 pi) (sin (fromInt n)))
+                               (^^ (fromInt n) -2))))
+                  (iter:into-iter (range 2 30)))
   Unit)

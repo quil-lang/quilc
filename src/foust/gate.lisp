@@ -14,9 +14,9 @@
    #:cl-quil.foust/assignments
    #:cl-quil.foust/node)
   (:local-nicknames
-   (#:iter #:coalton-library/iterator)
-   (#:list #:coalton-library/list)
-   (#:map #:coalton-library/ord-map))
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
+   (#:map #:coalton/ordmap))
   (:export
    #:Gate
    #:PauliGate
@@ -179,41 +179,41 @@
     "Get a `List` of the qubits on which `g` operates."
     (match g
       ((PauliGate _ qubit)
-       (singleton qubit))
+       [qubit])
       ((S _ qubit)
-       (singleton qubit))
+       [qubit])
       ((SDag _ qubit)
-       (singleton qubit))
+       [qubit])
       ((H _ _ qubit)
-       (singleton qubit))
+       [qubit])
       ((Permute _ _ _ qubit)
-       (singleton qubit))
+       [qubit])
       ((TQE _ _ qubit-one qubit-two _)
-       (make-list qubit-one qubit-two))
+       [qubit-one qubit-two])
       ((iSwap qubit-one qubit-two)
-       (make-list qubit-one qubit-two))
+       [qubit-one qubit-two])
       ((Controlled _ qubit-one qubit-two)
-       (make-list qubit-one qubit-two))
+       [qubit-one qubit-two])
       ((Swap qubit-one qubit-two)
-       (make-list qubit-one qubit-two))
+       [qubit-one qubit-two])
       ((R _ _ qubit)
-       (singleton qubit))
+       [qubit])
       ((RR _ _ _ qubit-one qubit-two)
-       (make-list qubit-one qubit-two))
+       [qubit-one qubit-two])
       ((RMult pauli-p _)
        (get-pauli-support pauli-p))
       ((R2 _ _ _ _ qubit)
-       (singleton qubit))
+       [qubit])
       ((R2Mult pauli-p pauli-q _ _)
        (list:union (get-pauli-support pauli-p)
                    (get-pauli-support pauli-q)))
       ((Prep _ _ _ qubit)
-       (singleton qubit))
+       [qubit])
       ((PrepMult pauli-p pauli-q)
        (list:union (get-pauli-support pauli-p)
                    (get-pauli-support pauli-q)))
       ((Meas _ _ qubit _)
-       (singleton qubit))
+       [qubit])
       ((MeasMult pauli-p _)
        (get-pauli-support pauli-p))))
 
@@ -221,56 +221,56 @@
     (define (into g)
       (match g
         ((PauliGate p qubit)
-         (mconcat (make-list (into p) (into qubit))))
+         (mconcat [(into p) (into qubit)]))
         ((S p qubit)
-         (mconcat (make-list "S" (into p) (into qubit))))
+         (mconcat ["S" (into p) (into qubit)]))
         ((SDag p qubit)
-         (mconcat (make-list "Sdg" (into p) (into qubit))))
+         (mconcat ["Sdg" (into p) (into qubit)]))
         ((H sign p qubit)
-         (mconcat (make-list "H " (into sign) (into p) (into qubit))))
+         (mconcat ["H " (into sign) (into p) (into qubit)]))
         ((Permute sign-x sign-y sign-z qubit)
-         (mconcat (make-list "Permute "
-                             (into sign-x) "x, "
-                             (into sign-y) "y, "
-                             (into sign-z) "z "
-                             (into qubit))))
+         (mconcat ["Permute "
+                   (into sign-x) "x, "
+                   (into sign-y) "y, "
+                   (into sign-z) "z "
+                   (into qubit)]))
         ((TQE operator-one operator-two qubit-one qubit-two then-swap?)
-         (mconcat (make-list "TQE "
-                             (into operator-one) (into qubit-one) " "
-                             (into operator-two) (into qubit-two)
-                             (if then-swap? " ; Swap" ""))))
+         (mconcat ["TQE "
+                   (into operator-one) (into qubit-one) " "
+                   (into operator-two) (into qubit-two)
+                   (if then-swap? " ; Swap" "")]))
         ((iSwap qubit-one qubit-two)
-         (mconcat (make-list "iSwap " (into qubit-one) ", " (into qubit-two))))
+         (mconcat ["iSwap " (into qubit-one) ", " (into qubit-two)]))
         ((Controlled p control-qubit target-qubit)
-         (mconcat (make-list "C" (into p) " " (into control-qubit) ", " (into target-qubit))))
+         (mconcat ["C" (into p) " " (into control-qubit) ", " (into target-qubit)]))
         ((Swap qubit-one qubit-two)
-         (mconcat (make-list "Swap " (into qubit-one) ", " (into qubit-two))))
+         (mconcat ["Swap " (into qubit-one) ", " (into qubit-two)]))
         ((R p theta qubit)
-         (mconcat (make-list "R" (into p) " " (into theta) " " (into qubit))))
+         (mconcat ["R" (into p) " " (into theta) " " (into qubit)]))
         ((RR operator-one operator-two theta qubit-one qubit-two)
-         (mconcat (make-list "RR "
-                             (into operator-one) (into qubit-one) " "
-                             (into operator-two) (into qubit-two) " "
-                             (into theta))))
+         (mconcat ["RR "
+                   (into operator-one) (into qubit-one) " "
+                   (into operator-two) (into qubit-two) " "
+                   (into theta)]))
         ((RMult p theta)
-         (mconcat (make-list "RMult " (into p) " " (into theta))))
+         (mconcat ["RMult " (into p) " " (into theta)]))
         ((R2 p q theta phi qubit)
-         (mconcat (make-list "R2 "
-                             (into p) (into qubit) " "
-                             (into q) (into qubit) " "
-                             (into theta) " " (into phi))))
+         (mconcat ["R2 "
+                   (into p) (into qubit) " "
+                   (into q) (into qubit) " "
+                   (into theta) " " (into phi)]))
         ((R2Mult p q theta phi)
-         (mconcat (make-list "R2Mult " (into p) " " (into q) " " (into theta) " " (into phi))))
+         (mconcat ["R2Mult " (into p) " " (into q) " " (into theta) " " (into phi)]))
         ((Prep sign p q qubit)
-         (mconcat (make-list "Prep " (into sign) (into p) " " (into q) " " (into qubit))))
+         (mconcat ["Prep " (into sign) (into p) " " (into q) " " (into qubit)]))
         ((PrepMult p q)
-         (mconcat (make-list "Prep " (into p) ", " (into q))))
+         (mconcat ["Prep " (into p) ", " (into q)]))
         ((Meas sign p qubit v)
-         (mconcat (make-list "Meas " (into sign) (into p) (into qubit) " -> c" (into v))))
+         (mconcat ["Meas " (into sign) (into p) (into qubit) " -> c" (into v)]))
         ((MeasMult p v)
-         (mconcat (make-list "Meas " (into p) " -> c" (into v)))))))
+         (mconcat ["Meas " (into p) " -> c" (into v)])))))
 
-  (declare make-tqe (PauliOperator -> PauliOperator -> UFix -> UFix -> Boolean -> Gate))
+  (declare make-tqe (PauliOperator * PauliOperator * UFix * UFix * Boolean -> Gate))
   (define (make-tqe operator-one operator-two qubit-one qubit-two then-swap?)
     "Make a TQE `Gate` with sorted indices."
     (if (< qubit-one qubit-two)
@@ -316,9 +316,9 @@
       ((TQE operator-one operator-two qubit-one qubit-two then-swap?)
        (FrameNode (frame-from-tqe operator-one operator-two qubit-one qubit-two then-swap?)))
       ((iSwap qubit-one qubit-two)
-       (FrameNode (msum (make-list (frame-from-tqe Z Z qubit-one qubit-two True)
-                                   (frame-from-s False Z qubit-one)
-                                   (frame-from-s False Z qubit-two)))))
+       (FrameNode (msum [(frame-from-tqe Z Z qubit-one qubit-two True)
+                         (frame-from-s False Z qubit-one)
+                         (frame-from-s False Z qubit-two)])))
       ((Controlled p control-qubit target-qubit)
        (FrameNode (frame-from-controlled p control-qubit target-qubit)))
       ((Swap qubit-one qubit-two)
@@ -373,7 +373,7 @@
 
 (coalton-toplevel
 
-  (declare get-single-qubit-pair (Pauli -> (Tuple UFix PauliOperator)))
+  (declare get-single-qubit-pair (Pauli -> #[UFix PauliOperator]))
   (define (get-single-qubit-pair p)
     "If `p` acts on a single qubit, return it's index and associated operator, otherwise error."
     (match (iter:collect! (map:entries (get-pauli-operator-map p)))
@@ -384,16 +384,16 @@
   (define (rotation->gate (Rotation p theta))
     "Wrap a single-qubit `Rotation` into a `Gate`."
     (match (get-single-qubit-pair p)
-      ((Tuple qubit operator)
+      (#[qubit operator]
        (R operator (if (== Minus (get-pauli-sign p)) (negate theta) theta) qubit))))
 
   (declare rotation2->gate (Rotation2 -> Gate))
   (define (rotation2->gate (Rotation2 p q theta phi))
     "Wrap a single-qubit `Rotation2` into a `Gate`."
-    (match (Tuple (get-single-qubit-pair p)
-                  (get-single-qubit-pair q))
-      ((Tuple (Tuple qubit operator-p)
-              (Tuple %qubit operator-q))
+    (match #[(get-single-qubit-pair p)
+             (get-single-qubit-pair q)]
+      (#[#[qubit operator-p]
+         #[%qubit operator-q]]
        (if (/= qubit %qubit)
            (error "`Rotation2` `Pauli`s do not have the same support.")
            (R2 operator-p operator-q
@@ -406,10 +406,10 @@
   (declare preparation->gate (Preparation -> Gate))
   (define (preparation->gate (Preparation p q))
     "Wrap a single-qubit `Preparation` into a `Gate`."
-    (match (Tuple (get-single-qubit-pair p)
-                  (get-single-qubit-pair q))
-      ((Tuple (Tuple qubit operator-p)
-              (Tuple %qubit operator-q))
+    (match #[(get-single-qubit-pair p)
+             (get-single-qubit-pair q)]
+      (#[#[qubit operator-p]
+         #[%qubit operator-q]]
        (if (/= qubit %qubit)
            (error "`Preparation` `Pauli`s do not have the same support.")
            (Prep (get-pauli-sign p) operator-p operator-q qubit)))))
@@ -418,7 +418,7 @@
   (define (measurement->gate (Measurement p v))
     "Wrap a single-qubit `Measurement` into a `Gate`."
     (match (get-single-qubit-pair p)
-      ((Tuple qubit operator)
+      (#[qubit operator]
        (Meas (get-pauli-sign p) operator qubit v))))
 
   (declare node->gate (Node -> Gate))
@@ -447,19 +447,19 @@
   ;; 8 frames which correspond to each possible right-handed permutation.
 
   ;; All Pauli Gate frames are (±Zᵢ ±Xᵢ)
-  (declare pauli-gate-helper (Sign -> Sign -> UFix -> Gate))
+  (declare pauli-gate-helper (Sign * Sign * UFix -> Gate))
   (define (pauli-gate-helper sign-p sign-q qubit)
     "Helper for casting row to `Gate` when row corresponds to `PauliGate`."
     (PauliGate (pauli-operator-* (if (== Minus sign-p) X I)
                                  (if (== Minus sign-q) Z I))
                qubit))
 
-  (declare permute-helper (Boolean -> Sign -> Sign -> PauliOperator -> PauliOperator -> UFix -> Gate))
+  (declare permute-helper (Boolean * Sign * Sign * PauliOperator * PauliOperator * UFix -> Gate))
   (define (permute-helper dag? sign-p sign-q p q qubit)
     "Helper for casting row to `Gate` when row corresponds to `PauliGate`."
     (Permute (sign-* (if dag? Plus Minus)
                      (if (== p X)
-                         (msum (make-list Minus sign-p sign-q))
+                         (msum [Minus sign-p sign-q])
                          sign-p))
              (sign-* (if dag? Minus Plus)
                      (if (== X p)
@@ -467,18 +467,18 @@
                          (sign-* Minus sign-q)))
              (sign-* (if dag? Minus Plus)
                      (if (== q Z)
-                         (msum (make-list Minus sign-p sign-q))
+                         (msum [Minus sign-p sign-q])
                          sign-q))
              qubit))
 
-  (declare h-helper (Sign -> Sign -> PauliOperator -> PauliOperator -> UFix -> Gate))
+  (declare h-helper (Sign * Sign * PauliOperator * PauliOperator * UFix -> Gate))
   (define (h-helper sign-p sign-q p _ qubit)
     "Helper for casting row to `Gate` when row corresponds to `H`."
     (H (if (== Minus sign-p) sign-q Plus)
        (if (== p Z) Z (pauli-operator-* Z p))
        qubit))
 
-  (declare s-helper (Boolean -> Sign -> Sign -> PauliOperator -> PauliOperator -> UFix -> Gate))
+  (declare s-helper (Boolean * Sign * Sign * PauliOperator * PauliOperator * UFix -> Gate))
   (define (s-helper dag? sign-p sign-q p q qubit)
     "Helper for casting row to `Gate` when row corresponds to `S` or `SDag`."
     ((if (== dag?
@@ -490,8 +490,8 @@
      (if (== p Z) Z (pauli-operator-* Z p))
      qubit))
 
-  (declare row->gate (Boolean -> (Tuple UFix (Tuple Pauli Pauli)) -> Gate))
-  (define (row->gate dag? (Tuple row-index (Tuple p q)))
+  (declare row->gate (Boolean * #[UFix #[Pauli Pauli]] -> Gate))
+  (define (row->gate dag? #[row-index #[p q]])
     "Cast a `Frame` row to a `Gate`."
     (if (or (/= 1 (length (get-pauli-support p)))
             (/= 1 (length (get-pauli-support q))))

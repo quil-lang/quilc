@@ -37,14 +37,14 @@
     (define (rows a) 2)
     (define cols rows)
     (define (entry m i j)
-      (let ij = (Tuple i j))
+      (let ij = #[i j])
       (match m
         ((Mat2 a b c d)
          (cond
-           ((== ij (Tuple 1 1)) a)
-           ((== ij (Tuple 1 2)) b)
-           ((== ij (Tuple 2 1)) c)
-           ((== ij (Tuple 2 2)) d)
+           ((== ij #[1 1]) a)
+           ((== ij #[1 2]) b)
+           ((== ij #[2 1]) c)
+           ((== ij #[2 2]) d)
            (True (error "Out of bounds `entry' for Mat2."))))))
     (define (map-over-indices f m)
       (match m
@@ -54,9 +54,9 @@
 
   (define-instance (Eq :a => Eq (Mat2 :a))
     (define (== m n)
-      (match (Tuple m n)
-        ((Tuple (Mat2 na nb nc nd)
-                (Mat2 ma mb mc md))
+      (match #[m n]
+        (#[(Mat2 na nb nc nd)
+           (Mat2 ma mb mc md)]
          (and (== na ma) (== nb mb)
               (== nc mc) (== nd md))))))
 
@@ -73,9 +73,9 @@
 
   (define-instance (Num :a => Composable (Mat2 :a) (Mat2 :a) (Mat2 :a))
     (define (apply m n)
-      (match (Tuple m n)
-        ((Tuple (Mat2 na nb nc nd)
-                (Mat2 ma mb mc md))
+      (match #[m n]
+        (#[(Mat2 na nb nc nd)
+           (Mat2 ma mb mc md)]
          (Mat2 (+ (* na ma) (* nb mc))
                (+ (* na mb) (* nb md))
                (+ (* nc ma) (* nd mc))
@@ -121,12 +121,12 @@
         ((Mat2 a b c d)
          (- (+ a b) (+ c d))))))
 
-  (define-instance ((Elementary :a) => (Eigen (Mat2 :a) :a))
+  (define-instance ((Radical :a) (Reciprocable :a) => (Eigen (Mat2 :a) :a))
     (define (eigenvalues m)
       (match m
         ((Mat2 a b c d)
          (let pm =
            (sqrt (+ (- (^ a 2) (* 2 (* a d)))
                     (+ (* 4 (* b c)) (^ d 2)))))
-         (make-list (/ (+ (- a pm) d) 2)
-                    (/ (+ (+ a pm) d) 2)))))))
+         [(/ (+ (- a pm) d) 2)
+          (/ (+ (+ a pm) d) 2)])))))

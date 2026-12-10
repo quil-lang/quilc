@@ -282,7 +282,7 @@
                #:closer-mop
                #:parse-float
                #:coalton
-               #:coalton/library/big-float)
+               #:coalton/xmath)
   :in-order-to ((asdf:test-op (asdf:test-op #:cl-quil-tests/discrete-tests)))
   :around-compile (lambda (compile)
                     (let (#+sbcl (sb-ext:*derive-function-types* t))

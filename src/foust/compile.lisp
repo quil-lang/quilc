@@ -22,11 +22,11 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
    #:cl-quil.foust/reduce
    #:cl-quil.foust/optimize)
   (:local-nicknames
-   (#:iter #:coalton-library/iterator)
-   (#:map #:coalton-library/ord-map)
-   (#:tree #:coalton-library/ord-tree))
+   (#:iter #:coalton/iterator)
+   (#:map #:coalton/ordmap)
+   (#:tree #:coalton/ordtree))
   (:local-nicknames
-   (#:fraction #:coalton-library/math/fraction))
+   (#:fraction #:coalton/math/fraction))
   (:export
    #:circuit->graph
    #:graph->circuit))
@@ -37,22 +37,26 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
 
 (coalton-toplevel
 
-  (declare add-node (Node -> Graph -> Graph))
+  (declare add-node (Node * Graph -> Graph))
   (define (add-node n g)
     "Add any `Node` to the end of a `Graph`."
     (match n
-      ((FrameNode f) (map-graph-frame (flip <> f) g))
-      ((AssignmentsNode a) (map-graph-assignments (<> a) g))
+      ((FrameNode f) (map-graph-frame (fn (f-prime) (<> f-prime f)) g))
+      ((AssignmentsNode a) (map-graph-assignments (fn (a-prime) (<> a a-prime)) g))
       (_
        ;; If the new `Node` merges with a previously-terminating `Node`,
        ;; remove the old `Node`, and re-add the merged `Node`.
-       (for (Tuple n0-index n0) in (get-terminal-tuples g)
-         (match (merge-nodes n0 n)
-           ((Some (Tuple n0-prime a0))
-            (return (pipe (remove-vertex g n0-index)
-                          (map-graph-assignments (<> a0))
-                          (add-node n0-prime))))
-           ((None) (continue))))
+       (let ((terminal-tuples (get-terminal-tuples g)))
+         (for ()
+           (match (iter:next! terminal-tuples)
+             ((Some #[n0-index n0])
+              (match (merge-nodes n0 n)
+                ((Some #[n0-prime a0])
+                 (return (add-node n0-prime
+                                   (map-graph-assignments (fn (a) (<> a0 a))
+                                                          (remove-vertex g n0-index)))))
+                ((None) (continue))))
+             ((None) (break)))))
        ;;
        ;; Draw edges to new node from all nodes which do not commute
        ;; with it.
@@ -78,7 +82,7 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
        ;; Currently, the algorithm *will* draw the edge from 1 and 2 to 7.
        ;;
        (let ((node-index (get-graph-fresh-node-index g)))
-         (iter:fold! (fn (g-prime (Tuple n0-index (Tuple n0 _)))
+         (iter:fold! (fn (g-prime #[n0-index #[n0 _]])
                        (if (commute? n n0) g-prime (add-edge g-prime n0-index node-index)))
                      (add-vertex g n)
                      (map:entries (get-graph-node-map g)))))))
@@ -88,14 +92,14 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
     "Compile a `Circuit` to a `Graph`."
     (fold (fn (g n)
             (match n
-              ((FrameNode f) (map-graph-frame (<> f) g))
+              ((FrameNode f) (map-graph-frame (fn (f-prime) (<> f f-prime)) g))
               ((MeasurementNode (Measurement p v))
                (add-node (frame-node->
                           (get-graph-frame g)
                           (MeasurementNode (Measurement p (get-assignments-next-fresh-index (get-graph-assignments g)))))
-                         (map-graph-assignments (flip assign-fresh v) g)))
+                         (map-graph-assignments (fn (a) (assign-fresh a v)) g)))
               (_ (add-node (frame-node-> (get-graph-frame g) n) g))))
-          (map-graph-assignments (<> (get-circuit-assignments c)) (default))
+          (map-graph-assignments (fn (a) (<> (get-circuit-assignments c) a)) (default))
           (map gate->node (get-circuit-gates c)))))
 
 (coalton-toplevel
@@ -105,89 +109,97 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
   ;; state is to be preserved, or the terminal `Measurement`s in the
   ;; case where the quantum state is to be released.
 
-  (declare keep-if-not-preserve? (Graph -> (Tuple UFix Node) -> Boolean))
-  (define (keep-if-not-preserve? g (Tuple node-index n))
+  (declare keep-if-not-preserve? (Graph * #[UFix Node] -> Boolean))
+  (define (keep-if-not-preserve? g #[node-index n])
     "Should `n` be processed in the case where `preserve-state? = False`?"
     (not (and (measurement-node? n) (is-terminal-at? g node-index))))
 
-  (declare continue-search? (Boolean -> Graph -> Boolean))
+  (declare continue-search? (Boolean * Graph -> Boolean))
   (define (continue-search? preserve-state? g)
     "Should we continue compiling non-Clifford `Node`s?"
     (not (if preserve-state? (graph-empty? g) (graph-empty-except-terminal-measurements? g))))
 
-  (declare process-zero-cost ((Gate -> (Tuple (List Gate) Frame))
-                              -> (Tuple Circuit Graph)
-                              -> (Tuple UFix Node)
-                              -> (Tuple Circuit Graph)))
-  (define (process-zero-cost corrections (Tuple c g) (Tuple node-index n))
+  (declare process-zero-cost ((Gate -> #[(List Gate) Frame])
+                              * #[Circuit Graph]
+                              * #[UFix Node]
+                              -> #[Circuit Graph]))
+  (define (process-zero-cost corrections #[c g] #[node-index n])
     "Remove a free `Node` from the `Graph` and add it as a `Gate` to the `Circuit`."
     (let ((correct-and-add-gate
-            (compose (bimap (fold add-gate c) (push-frame (remove-vertex g node-index))) corrections)))
+            (fn (gate)
+              (bimap (fn (gates) (fold add-gate c gates))
+                     (fn (f) (push-frame (remove-vertex g node-index) f))
+                     (corrections gate)))))
       (match n
         ((MeasurementNode (Measurement p v))
          (if (== Minus (get-pauli-sign p))
              (process-zero-cost corrections
-                                (Tuple c (map-graph-assignments
-                                          (flip add-instruction (Tuple v (classical-bit-flip (ClassicalVariable v))))
-                                          g))
-                                (Tuple node-index (MeasurementNode (Measurement (pauli-* p (make-pauli-i Minus)) v))))
+                                #[c (map-graph-assignments
+                                     (fn (a) (add-instruction a #[v (classical-bit-flip (ClassicalVariable v))]))
+                                     g)]
+                                #[node-index (MeasurementNode (Measurement (pauli-* p (make-pauli-i Minus)) v))])
              (correct-and-add-gate (node->gate n))))
         (_ (correct-and-add-gate (node->gate n))))))
 
   (declare fold-zero-cost (Boolean
-                           -> (Gate -> (Tuple (List Gate) Frame))
-                           -> (Tuple Circuit Graph) -> (Tuple Circuit Graph)))
-  (define (fold-zero-cost preserve-state? corrections (Tuple c g))
+                           * (Gate -> #[(List Gate) Frame])
+                           * #[Circuit Graph] -> #[Circuit Graph]))
+  (define (fold-zero-cost preserve-state? corrections #[c g])
     "Transfer all free entry `Node`s from the `Graph` to the `Circuit`."
-    (let ((zero-cost-tuples (iter:filter! (fn ((Tuple _ n)) (== 0 (node-cost n))) (get-entry-tuples g))))
-      (iter:fold! (process-zero-cost corrections)
-                  (Tuple c g)
-                  ((if preserve-state? id (iter:filter! (keep-if-not-preserve? g))) zero-cost-tuples))))
+    (let ((zero-cost-tuples (iter:filter! (fn (#[_ n]) (== 0 (node-cost n))) (get-entry-tuples g))))
+      (iter:fold! (fn (tuple-cg entry) (process-zero-cost corrections tuple-cg entry))
+                  #[c g]
+                  (if preserve-state?
+                      zero-cost-tuples
+                      (iter:filter! (fn (entry) (keep-if-not-preserve? g entry)) zero-cost-tuples)))))
 
   (declare process-min-cost (Boolean
-                             -> (Gate -> (Tuple (List Gate) Frame))
-                             -> (Gate -> IFix)
-                             -> (UFix -> UFix -> Boolean)
-                             -> (Tuple Circuit Graph)
-                             -> (Tuple UFix Node)
-                             -> (Tuple Circuit Graph)))
-  (define (process-min-cost preserve-state? corrections clifford-costs then-swap?? (Tuple c gr) (Tuple node-index n))
+                             * (Gate -> #[(List Gate) Frame])
+                             * (Gate -> IFix)
+                             * (UFix * UFix -> Boolean)
+                             * #[Circuit Graph]
+                             * #[UFix Node]
+                             -> #[Circuit Graph]))
+  (define (process-min-cost preserve-state? corrections clifford-costs then-swap?? #[c gr] #[node-index n])
     "Process the cheapest entry `Node` by adding a `TQE` to the `Circuit` and pushing it through the `Graph`."
     (if (== 0 (node-cost n))
-        (process-zero-cost corrections (Tuple c gr) (Tuple node-index n))
+        (process-zero-cost corrections #[c gr] #[node-index n])
         (match (iter:minimize-by! (fn (g)
                                     (+ (clifford-costs g) (gate-cost preserve-state? gr g)))
                                   (reduce-node then-swap?? n))
-          ((Some g) (Tuple (add-gate c g) (push-frame gr (gate->frame (dagger-tqe g)))))
+          ((Some g) #[(add-gate c g) (push-frame gr (gate->frame (dagger-tqe g)))])
           ((None) (error "Unable to reduce `Node`!")))))
 
   (declare reduce-min-cost (Boolean
-                            -> (Gate -> (Tuple (List Gate) Frame))
-                            -> (Gate -> IFix)
-                            -> (UFix -> UFix -> Boolean)
-                            -> (Tuple Circuit Graph) -> (Tuple Circuit Graph)))
-  (define (reduce-min-cost preserve-state? corrections clifford-costs then-swap?? (Tuple c g))
+                            * (Gate -> #[(List Gate) Frame])
+                            * (Gate -> IFix)
+                            * (UFix * UFix -> Boolean)
+                            * #[Circuit Graph] -> #[Circuit Graph]))
+  (define (reduce-min-cost preserve-state? corrections clifford-costs then-swap?? #[c g])
     "Reduce the cost of the cheapest entry `Node` of the `Graph` by adding a `TQE` to the `Circuit`."
-    (pipe (get-entry-tuples g)
-          (if preserve-state? id (iter:filter! (keep-if-not-preserve? g)))
-          (iter:minimize-by! (compose node-cost snd))
-          (unwrap-or-else (process-min-cost preserve-state? corrections clifford-costs then-swap?? (Tuple c g))
-                          (fn () (Tuple c g)))))
+    (let ((entry-tuples (get-entry-tuples g)))
+      (unwrap-or-else (fn (entry)
+                        (process-min-cost preserve-state? corrections clifford-costs then-swap?? #[c g] entry))
+                      (fn () #[c g])
+                      (iter:minimize-by! (fn (#[_ n]) (node-cost n))
+                                         (if preserve-state?
+                                             entry-tuples
+                                             (iter:filter! (fn (entry) (keep-if-not-preserve? g entry))
+                                                           entry-tuples))))))
 
   (declare search-non-clifford (Boolean
-                                -> (Gate -> (Tuple (List Gate) Frame))
-                                -> (Gate -> IFix)
-                                -> (UFix -> UFix -> Boolean)
-                                -> (Tuple Circuit Graph)
-                                -> (Tuple Circuit Graph)))
-  (define (search-non-clifford preserve-state? corrections clifford-costs then-swap?? (Tuple c g))
+                                * (Gate -> #[(List Gate) Frame])
+                                * (Gate -> IFix)
+                                * (UFix * UFix -> Boolean)
+                                * #[Circuit Graph]
+                                -> #[Circuit Graph]))
+  (define (search-non-clifford preserve-state? corrections clifford-costs then-swap?? #[c g])
     "Transpile all `Node`s from the `Graph` to the `Circuit`, ignoring terminal `Measurement`s if `hold? = False`."
     (if (not (continue-search? preserve-state? g))
-        (Tuple c g)
-        (pipe (Tuple c g)
-              (fold-zero-cost preserve-state? corrections)
-              (reduce-min-cost preserve-state? corrections clifford-costs then-swap??)
-              (search-non-clifford preserve-state? corrections clifford-costs then-swap??)))))
+        #[c g]
+        (search-non-clifford preserve-state? corrections clifford-costs then-swap??
+                             (reduce-min-cost preserve-state? corrections clifford-costs then-swap??
+                                              (fold-zero-cost preserve-state? corrections #[c g]))))))
 
 (coalton-toplevel
 
@@ -197,81 +209,81 @@ including the compilation of `Frame`s into single-qubit Clifford `Gate`s and `TQ
   ;; reconstruct the terminal `Frame` when the quantum state is to be
   ;; preserved.
 
-  (declare process-zero-cost-row ((Tuple Circuit Frame) -> (Tuple UFix (Tuple Pauli Pauli)) -> (Tuple Circuit Frame)))
-  (define (process-zero-cost-row (Tuple c f) row)
+  (declare process-zero-cost-row (#[Circuit Frame] * #[UFix #[Pauli Pauli]] -> #[Circuit Frame]))
+  (define (process-zero-cost-row #[c f] row)
     "Remove a free row from the `Frame` and add it as a `Gate` to the `Circuit`."
-    (Tuple (add-gate c (row->gate False row))
-           (<> f (gate->frame (row->gate True row)))))
+    #[(add-gate c (row->gate False row))
+      (<> f (gate->frame (row->gate True row)))])
 
-  (declare fold-zero-cost-rows ((map:Map UFix UFix) -> (Tuple Circuit Frame) -> (Tuple Circuit Frame)))
-  (define (fold-zero-cost-rows row-costs (Tuple c f))
+  (declare fold-zero-cost-rows ((map:OrdMap UFix UFix) * #[Circuit Frame] -> #[Circuit Frame]))
+  (define (fold-zero-cost-rows row-costs #[c f])
     "Compile all free rows into single-qubit Clifford `Gate`s."
     (iter:fold! process-zero-cost-row
-                (Tuple c f)
-                (iter:filter! (fn ((Tuple row _))
+                #[c f]
+                (iter:filter! (fn (#[row _])
                                 (== 0 (unwrap (map:lookup row-costs row))))
                               (map:entries (get-frame-row-map f)))))
 
   (declare process-min-cost-row ((Gate -> IFix)
-                                 -> (UFix -> UFix -> Boolean)
-                                 -> (Tuple Circuit Frame)
-                                 -> (Tuple UFix (Tuple Pauli Pauli))
-                                 -> (Tuple Circuit Frame)))
-  (define (process-min-cost-row  clifford-costs then-swap?? (Tuple c f) row)
+                                 * (UFix * UFix -> Boolean)
+                                 * #[Circuit Frame]
+                                 * #[UFix #[Pauli Pauli]]
+                                 -> #[Circuit Frame]))
+  (define (process-min-cost-row  clifford-costs then-swap?? #[c f] row)
     "Process the cheapest row with a `TQE`."
     (match (iter:minimize-by! (fn (g) (+ (clifford-costs g) (delta-frame-cost g f)))
                               (reduce-row then-swap?? row))
-      ((Some g) (Tuple (add-gate c g) (<> f (gate->frame (dagger-tqe g)))))
+      ((Some g) #[(add-gate c g) (<> f (gate->frame (dagger-tqe g)))])
       ((None) (error "Unable to reduce row!"))))
 
   (declare reduce-min-cost-row ((Gate -> IFix)
-                                -> (UFix -> UFix -> Boolean)
-                                -> (map:Map UFix UFix)
-                                -> (Tuple Circuit Frame)
-                                -> (Tuple Circuit Frame)))
-  (define (reduce-min-cost-row clifford-costs then-swap?? row-costs (Tuple c f))
+                                * (UFix * UFix -> Boolean)
+                                * (map:OrdMap UFix UFix)
+                                * #[Circuit Frame]
+                                -> #[Circuit Frame]))
+  (define (reduce-min-cost-row clifford-costs then-swap?? row-costs #[c f])
     "Reduce the cost of the cheapest row."
-    (match (iter:minimize-by! (.< unwrap (map:lookup row-costs) fst) (map:entries (get-frame-row-map f)))
+    (match (iter:minimize-by! (fn (#[row _]) (unwrap (map:lookup row-costs row)))
+                              (map:entries (get-frame-row-map f)))
       ((Some row)
        (if (== 0 (unwrap (map:lookup row-costs (fst row))))
-           (process-zero-cost-row (Tuple c f) row)
-           (process-min-cost-row clifford-costs then-swap?? (Tuple c f) row)))
-      ((None) (Tuple c f))))
+           (process-zero-cost-row #[c f] row)
+           (process-min-cost-row clifford-costs then-swap?? #[c f] row)))
+      ((None) #[c f])))
 
   (declare synthesize-frame ((Gate -> IFix)
-                             -> (UFix -> UFix -> Boolean)
-                             -> (Tuple Circuit Frame)
-                             -> (Tuple Circuit Frame)))
-  (define (synthesize-frame clifford-costs then-swap?? (Tuple c f))
+                             * (UFix * UFix -> Boolean)
+                             * #[Circuit Frame]
+                             -> #[Circuit Frame]))
+  (define (synthesize-frame clifford-costs then-swap?? #[c f])
     "Convert a `Frame` to a series of `TQE`s and single-qubit Clifford `Gate`s."
     (if (== f (default))
-        (Tuple c f)
+        #[c f]
         (let ((row-costs (get-row-costs f)))
-          (pipe (Tuple c f)
-                (fold-zero-cost-rows row-costs)
-                (reduce-min-cost-row clifford-costs then-swap?? row-costs)
-                (synthesize-frame clifford-costs then-swap??))))))
+          (synthesize-frame clifford-costs then-swap??
+                            (reduce-min-cost-row clifford-costs then-swap?? row-costs
+                                                 (fold-zero-cost-rows row-costs #[c f])))))))
 
 (coalton-toplevel
 
-  (declare add-measurement-with-corrections ((Gate -> (Tuple (List Gate) Frame))
-                                             -> Circuit
-                                             -> Gate
+  (declare add-measurement-with-corrections ((Gate -> #[(List Gate) Frame])
+                                             * Circuit
+                                             * Gate
                                              -> Circuit))
   (define (add-measurement-with-corrections corrections c m)
     "Assuming `measurement-m` is a single-qubit `Measurement`, after which the qubit will not be operated on,
 
 correct and add the `Measurement` to the `Circuit`."
-    (pipe m corrections fst (fold add-gate c)))
+    (fold add-gate c (fst (corrections m))))
 
-  (declare synthesize-measurements ((Gate -> (Tuple (List Gate) Frame))
-                                    -> (Gate -> IFix)
-                                    -> (UFix -> UFix -> Boolean)
-                                    -> (Tuple Circuit Graph)
+  (declare synthesize-measurements ((Gate -> #[(List Gate) Frame])
+                                    * (Gate -> IFix)
+                                    * (UFix * UFix -> Boolean)
+                                    * #[Circuit Graph]
                                     -> Circuit))
-  (define (synthesize-measurements corrections clifford-costs then-swap?? (Tuple c g))
+  (define (synthesize-measurements corrections clifford-costs then-swap?? #[c g])
     "Synthesize terminal `Measurement`s as single-qubit `Measurement`s, and a correcting `Assignments`."
-    (let ((terminal-measurements (map (fn ((Tuple node-index n))
+    (let ((terminal-measurements (map (fn (#[node-index n])
                                         (if (is-terminal-at? g node-index)
                                             (match n
                                               ((MeasurementNode m) m)
@@ -283,36 +295,31 @@ correct and add the `Measurement` to the `Circuit`."
                                          then-swap??
                                          (get-circuit-next-fresh-index c)
                                          terminal-measurements))
-          (assignments-mu-prime (uncurry (map-measurements terminal-measurements)
-                                         tuple-cf)))
-      (fold (add-measurement-with-corrections corrections)
-            (map-circuit-assignments (assignments-compose assignments-mu-prime) c)
+          (assignments-mu-prime (map-measurements terminal-measurements (fst tuple-cf) (snd tuple-cf))))
+      (fold (fn (c-prime m) (add-measurement-with-corrections corrections c-prime m))
+            (map-circuit-assignments (fn (a) (assignments-compose assignments-mu-prime a)) c)
             (get-circuit-gates (fst tuple-cf))))))
 
 (coalton-toplevel
 
   (declare graph->circuit (Boolean
-                           -> (Gate -> (Tuple (List Gate) Frame))
-                           -> (Gate -> IFix)
-                           -> (UFix -> UFix -> Boolean)
-                           -> Graph
+                           * (Gate -> #[(List Gate) Frame])
+                           * (Gate -> IFix)
+                           * (UFix * UFix -> Boolean)
+                           * Graph
                            -> Circuit))
   (define (graph->circuit preserve-state? corrections clifford-costs then-swap?? g)
     "Make a `Circuit` from a `Graph`."
-    (match (search-non-clifford preserve-state? corrections clifford-costs then-swap?? (Tuple (default) g))
-      ((Tuple c-prime g-prime)
-       (let ((tuple-cg (pipe (Tuple c-prime g-prime)
-                             (nest map-fst
-                                   map-circuit-assignments
-                                   assignments-compose
-                                   get-graph-assignments
-                                   g-prime))))
+    (match (search-non-clifford preserve-state? corrections clifford-costs then-swap?? #[(default) g])
+      (#[c-prime g-prime]
+       (let ((tuple-cg #[(map-circuit-assignments
+                          (fn (a) (assignments-compose (get-graph-assignments g-prime) a))
+                          c-prime)
+                         g-prime]))
          (if preserve-state?
-             (pipe tuple-cg
-                   (map-snd get-graph-frame)
-                   (synthesize-frame clifford-costs then-swap??)
-                   fst
-                   (map-circuit-assignments simplify-assignments))
-             (pipe tuple-cg
-                   (synthesize-measurements corrections clifford-costs then-swap??)
-                   (map-circuit-assignments simplify-assignments))))))))
+             (map-circuit-assignments
+              simplify-assignments
+              (fst (synthesize-frame clifford-costs then-swap?? (map-snd get-graph-frame tuple-cg))))
+             (map-circuit-assignments
+              simplify-assignments
+              (synthesize-measurements corrections clifford-costs then-swap?? tuple-cg))))))))

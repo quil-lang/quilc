@@ -55,7 +55,7 @@
                                  (cyclotomic8-square-modulus (unitary2-topleft z-prime)))
                             (Root2plex 0 1)))
               (cond
-                ((<= s 3)
+                ((<= s (Some 3))
                  (list:append
                   sequence
                   (match (hashtable:get %exact-synth-table (hash u-current))
@@ -63,14 +63,14 @@
                     ((None) (error "No remainder in `%exact-synth-table'.")))))
                 ((>= k 4)
                  (error "State remained unfound in `omega-unitary->ht-sequence'."))
-                ((== z-sde (- s 1))
+                ((== z-sde (map (fn (x) (- x 1)) s))
                  (progn
-                   (gen-rec (list:append sequence (make-list (HT-T^^ k) HT-H))
+                   (gen-rec (list:append sequence [(HT-T^^ k) HT-H])
                             z-prime
                             z-sde
                             0)))
                 (True (gen-rec sequence u-current s (+ k 1)))))))
-      (gen-rec Nil x s-first 0)))
+      (gen-rec [] x s-first 0)))
 
   (define %exact-synth-table
     "Conversion table of unitaries z s.t. SDE(|z_00|^2, √2) to HT-H+T lists."
@@ -82,15 +82,15 @@
              (match ks
                ((Cons k ks)
                 (Cons (HT-T^^ k)
-                      (if (== ks Nil)
-                          Nil
+                      (if (== ks [])
+                          []
                           (Cons HT-H (generate-ht-list ks)))))
-               ((Nil) Nil))))
+               ((Nil) []))))
          (unitary-remainder?
            (fn (candidate)
              "Checks if a candidate satisfies constraints and is not in the table."
              (the (Unitary2 RootUnity8 (Cyclotomic8 Dyadic)) candidate)
-             (>= 3
+             (>= (Some 3)
                  (smallest-dividing-exponent
                   (map into (cyclotomic8-square-modulus (unitary2-topleft candidate)))
                   (Root2plex 0 1)))))
@@ -125,21 +125,21 @@
                 (if (< x 7)
                     (list:append (map (fn (y) (list:append as (Cons (+ y x) xs)))
                                       (list:range 1 (- 7 x)))
-                                 (increments (list:append as (make-list x)) xs))
-                    (increments (list:append as (make-list x)) xs)))
-               (_ Nil))))
+                                 (increments (list:append as [x]) xs))
+                    (increments (list:append as [x]) xs)))
+               (_ []))))
          (gen-table-rec
            (fn (depth kss)
              "Generates the entire table with elements of length l.e. DEPTH."
              (the (List (List Integer)) kss)
-             (when (< depth 1) (return Nil))
+             (when (< depth 1) (return []))
              (gen-table-rec
               (- depth 1)
               (list:remove-duplicates
                (list:concatMap
-                (increments Nil)
-                (map (Cons 0)
+                (fn (bs) (increments [] bs))
+                (map (fn (ks) (Cons 0 ks))
                      (list:filter gen-table kss))))))))
       (progn
-        (gen-table-rec 5 (map (fn (x) (Cons x Nil)) (make-list 0 1 2 3 4 5 6 7)))
+        (gen-table-rec 5 (map (fn (x) [x]) [0 1 2 3 4 5 6 7]))
         (the (Hashtable Hash (List HadamardT)) table)))))

@@ -18,10 +18,10 @@ each Foust a `cl-quil:parsed-program`, parametrized by a variable `preserve-stat
    #:coalton-quil)
   (:local-nicknames
    (#:foust #:cl-quil.foust)
-   (#:iter #:coalton-library/iterator)
-   (#:list #:coalton-library/list)
-   (#:map #:coalton-library/ord-map)
-   (#:tree #:coalton-library/ord-tree))
+   (#:iter #:coalton/iterator)
+   (#:list #:coalton/list)
+   (#:map #:coalton/ordmap)
+   (#:tree #:coalton/ordtree))
   (:export
    #:foust-parsed-program
    #:cl-foust-parsed-program))
@@ -42,47 +42,47 @@ the gates in a circuit prior to conversion into `foust:Circuit`."
      ;; A reverse List of Gates.
      (List foust:Gate)
      ;; A Tree of qubit indices.
-     (tree:Tree UFix)
+     (tree:OrdTree UFix)
      ;; Map from Foust classical variable IDs
      ;; to `cl-quil` memory addresses.
-     (map:Map UFix QuilMemoryRef)
+     (map:OrdMap UFix QuilMemoryRef)
      ;; The next available classical variable ID.
      UFix))
 
   (define-instance (Default FoustAtlas)
-    (define (default) (FoustAtlas Nil tree:Empty map:Empty 0)))
+    (define (default) (FoustAtlas [] tree:Empty [=>] 0)))
 
-  (declare get-foust-atlas-ro-map (FoustAtlas -> (map:Map UFix QuilMemoryRef)))
+  (declare get-foust-atlas-ro-map (FoustAtlas -> (map:OrdMap UFix QuilMemoryRef)))
   (define (get-foust-atlas-ro-map (FoustAtlas _ _ ro-map _)) ro-map)
 
-  (declare add-gate-to-atlas (FoustAtlas -> foust:Gate -> FoustAtlas))
+  (declare add-gate-to-atlas (FoustAtlas * foust:Gate -> FoustAtlas))
   (define (add-gate-to-atlas (FoustAtlas gs qubits ro-map next-fresh-index) g)
     "Add a `foust:Gate` to a `FoustAtlas`"
-    (FoustAtlas (Cons g gs) (fold tree:insert-or-replace qubits (foust:get-gate-qubits g)) ro-map next-fresh-index))
+    (FoustAtlas (Cons g gs) (fold tree:insert qubits (foust:get-gate-qubits g)) ro-map next-fresh-index))
 
-  (declare add-measurement-to-atlas (FoustAtlas -> UFix -> (Optional QuilMemoryRef) -> FoustAtlas))
+  (declare add-measurement-to-atlas (FoustAtlas * UFix * (Optional QuilMemoryRef) -> FoustAtlas))
   (define (add-measurement-to-atlas (FoustAtlas gs qubits ro-map next-fresh-index) qubit wrapped-memory-ref)
     "Add a `Measurement` of `qubit-q` to a `FoustAtlas`. Record the `Measurement` if an address is supplied."
     (FoustAtlas (Cons (foust:Meas foust:Plus foust:Z qubit next-fresh-index) gs)
-                (tree:insert-or-replace qubits qubit)
+                (tree:insert qubits qubit)
                 (match wrapped-memory-ref
-                  ((Some memory-ref) (map:insert-or-replace ro-map next-fresh-index memory-ref))
+                  ((Some memory-ref) (map:insert ro-map next-fresh-index memory-ref))
                   ((None) ro-map))
                 (1+ next-fresh-index)))
 
-  (declare circuit-from-atlas (Boolean -> FoustAtlas -> foust:Circuit))
+  (declare circuit-from-atlas (Boolean * FoustAtlas -> foust:Circuit))
   (define (circuit-from-atlas add-preparations? (FoustAtlas gs qubits  _ _))
     "Make a `foust:Circuit` from a `FoustAtlas`, preparing all qubits in |0⟩ if `add-preparations?`."
     (foust:make-circuit (iter:fold! (flip Cons)
                                     (reverse gs)
                                     (if add-preparations?
-                                        (map (foust:Prep foust:Plus foust:Z foust:X)
+                                        (map (fn (qubit) (foust:Prep foust:Plus foust:Z foust:X qubit))
                                              (tree:decreasing-order qubits))
                                         iter:Empty)))))
 
 (coalton-toplevel
 
-  (declare add-quil-instruction-to-foust-atlas (FoustAtlas -> QuilInstruction -> FoustAtlas))
+  (declare add-quil-instruction-to-foust-atlas (FoustAtlas * QuilInstruction -> FoustAtlas))
   (define (add-quil-instruction-to-foust-atlas foust-atlas instruction-i)
     "Compile a `cl-quil:instruction` to a `foust:Gate`, and add it to `foust-atlas`."
     (match instruction-i
@@ -139,7 +139,7 @@ the gates in a circuit prior to conversion into `foust:Circuit`."
                 (foust:R foust:Z
                          (foust:Angle 1/8)
                          (list:nth 0 (get-quil-gate-application-qubits gate-application-g))))
-               (True (error (mconcat (make-list "Gate " name " not supported.")))))))
+               (True (error (mconcat ["Gate " name " not supported."]))))))
           ((QuilDaggerOperator dagger-operator-o)
            (match (get-quil-dagger-operator-operator dagger-operator-o)
              ((QuilNamedOperator named-operator-o)
@@ -149,7 +149,7 @@ the gates in a circuit prior to conversion into `foust:Circuit`."
                    (foust:SDag foust:Z (list:nth 0 (get-quil-gate-application-qubits gate-application-g))))
                   ((== name "T")
                    (foust:R foust:Z (foust:Angle -1/8) (list:nth 0 (get-quil-gate-application-qubits gate-application-g))))
-                  (True (error (mconcat (make-list "Gate DAGGER " name " not supported.")))))))
+                  (True (error (mconcat ["Gate DAGGER " name " not supported."]))))))
              (_ (error "Operand of `dagger-operator` must be `named-operator`.")))))))
       (_ (error "Instruction not supported.")))))
 
@@ -166,7 +166,7 @@ the gates in a circuit prior to conversion into `foust:Circuit`."
 (coalton-toplevel
 
   (declare handle-quil-memory-from-simplified-assignments
-           (foust:Assignments -> (Optional (Tuple QuilMemoryDescriptor (map:Map UFix QuilMemoryRef)))))
+           (foust:Assignments -> (Optional #[QuilMemoryDescriptor (map:OrdMap UFix QuilMemoryRef)])))
   (define (handle-quil-memory-from-simplified-assignments assignments-mu)
     "If classical variables are assigned, construct a classical register for them, and
 
@@ -178,15 +178,16 @@ a mapping from variable IDs to dense memory addresses."
       (if (== 0 number-of-classical-variables)
           None
           (let ((foustro (make-quil-memory-descriptor "foustro" number-of-classical-variables)))
-            (Some (Tuple foustro
-                         (pipe (zip classical-variables (range 0 (1- number-of-classical-variables)))
-                               (map (map-snd (make-quil-memory-ref foustro)))
-                               iter:into-iter
-                               map:collect!))))))))
+            (Some #[foustro
+                    (map:collect!
+                     (iter:into-iter
+                      (map (fn (#[variable index])
+                             #[variable (make-quil-memory-ref foustro index)])
+                           (zip classical-variables (range 0 (1- number-of-classical-variables))))))]))))))
 
 (coalton-toplevel
 
-  (declare foust-gate->quil-instruction ((map:Map UFix QuilMemoryRef) -> foust:Gate -> QuilInstruction))
+  (declare foust-gate->quil-instruction ((map:OrdMap UFix QuilMemoryRef) * foust:Gate -> QuilInstruction))
   (define (foust-gate->quil-instruction memory-map gate-g)
     "Compile a `foust:Gate` to a `cl-quil:instruction`."
     (match gate-g
@@ -198,58 +199,58 @@ a mapping from variable IDs to dense memory addresses."
       ((foust:PauliGate pauli-operator-p qubit)
        (cond
          ((== pauli-operator-p foust:X)
-          (QuilGateApplication (make-quil-gate-application False "X" Nil (singleton qubit))))
+          (QuilGateApplication (make-quil-gate-application False "X" [] [qubit])))
          ((== pauli-operator-p foust:Y)
-          (QuilGateApplication (make-quil-gate-application False "Y" Nil (singleton qubit))))
+          (QuilGateApplication (make-quil-gate-application False "Y" [] [qubit])))
          ((== pauli-operator-p foust:Z)
-          (QuilGateApplication (make-quil-gate-application False "Z" Nil (singleton qubit))))
+          (QuilGateApplication (make-quil-gate-application False "Z" [] [qubit])))
          (True (error "Unexpected PauliOperator in PauliGate gate."))))
       ((foust:H sign-s pauli-operator-p qubit)
        (if (and (== sign-s foust:Plus)
                 (== pauli-operator-p foust:Y))
-           (QuilGateApplication (make-quil-gate-application False "H" Nil (singleton qubit)))
+           (QuilGateApplication (make-quil-gate-application False "H" [] [qubit]))
            (error "Cannot handle non-standard Hadamard gate.")))
       ((foust:S pauli-operator-p qubit)
        (if (== pauli-operator-p foust:Z)
-           (QuilGateApplication (make-quil-gate-application False "S" Nil (singleton qubit)))
+           (QuilGateApplication (make-quil-gate-application False "S" [] [qubit]))
            (error "Cannot handle non-standard S gate.")))
       ((foust:SDag pauli-operator-p qubit)
        (if (== pauli-operator-p foust:Z)
-           (QuilGateApplication (make-quil-gate-application True "S" Nil (singleton qubit)))
+           (QuilGateApplication (make-quil-gate-application True "S" [] [qubit]))
            (error "Cannot handle non-standard SDag gate.")))
       ((foust:Controlled pauli-operator-p control-index target-index)
        (cond
          ((== pauli-operator-p foust:X)
-          (QuilGateApplication (make-quil-gate-application False "CNOT" Nil (make-list control-index target-index))))
+          (QuilGateApplication (make-quil-gate-application False "CNOT" [] [control-index target-index])))
          ((== pauli-operator-p foust:Z)
-          (QuilGateApplication (make-quil-gate-application False "CZ" NIL (make-list control-index target-index))))
+          (QuilGateApplication (make-quil-gate-application False "CZ" [] [control-index target-index])))
          (True
           (error "Can only handle CZ and CNOT, not CY."))))
       ((foust:iSwap qubit-one qubit-two)
-       (QuilGateApplication (make-quil-gate-application False "ISWAP" Nil (make-list qubit-one qubit-two))))
+       (QuilGateApplication (make-quil-gate-application False "ISWAP" [] [qubit-one qubit-two])))
       ((foust:Swap qubit-one qubit-two)
-       (QuilGateApplication (make-quil-gate-application False "SWAP" Nil (make-list qubit-one qubit-two))))
+       (QuilGateApplication (make-quil-gate-application False "SWAP" [] [qubit-one qubit-two])))
       ((foust:R pauli-operator-p theta qubit)
        (QuilGateApplication
         (cond
           ((== pauli-operator-p foust:X)
-           (make-quil-gate-application False "RX" (singleton (foust:angle->radians theta)) (singleton qubit)))
+           (make-quil-gate-application False "RX" [(foust:angle->radians theta)] [qubit]))
           ((== pauli-operator-p foust:Y)
-           (make-quil-gate-application False "RY" (singleton (foust:angle->radians theta)) (singleton qubit)))
+           (make-quil-gate-application False "RY" [(foust:angle->radians theta)] [qubit]))
           ((== pauli-operator-p foust:Z)
            (cond
              ((== theta (foust:Angle 1/4))
-              (make-quil-gate-application False "S" Nil (singleton qubit)))
+              (make-quil-gate-application False "S" [] [qubit]))
              ((== theta (foust:Angle 3/4))
-              (make-quil-gate-application True "S" Nil (singleton qubit)))
+              (make-quil-gate-application True "S" [] [qubit]))
              ((== theta (foust:Angle 1/8))
-              (make-quil-gate-application False "T" Nil (singleton qubit)))
+              (make-quil-gate-application False "T" [] [qubit]))
              ((== theta (foust:Angle 7/8))
-              (make-quil-gate-application True "T" Nil (singleton qubit)))
+              (make-quil-gate-application True "T" [] [qubit]))
              (True
-              (make-quil-gate-application False "RZ" (singleton (foust:angle->radians theta)) (singleton qubit)))))
+              (make-quil-gate-application False "RZ" [(foust:angle->radians theta)] [qubit]))))
           (True (error "Unexpected `PauliOperator` in `R` gate.")))))
-      (_ (error (mconcat (make-list "Foust `Gate` " (into gate-g) " cannot be converted to a QuilInstruction.")))))))
+      (_ (error (mconcat ["Foust `Gate` " (into gate-g) " cannot be converted to a QuilInstruction."]))))))
 
 (coalton-toplevel
 
@@ -259,22 +260,22 @@ a mapping from variable IDs to dense memory addresses."
   ;; measurements of +Z, as well as H and S. It assumed all-to-all
   ;; connectivity.
 
-  (declare basic-quil-corrections (foust:Gate -> (Tuple (List foust:Gate) foust:Frame)))
+  (declare basic-quil-corrections (foust:Gate -> #[(List foust:Gate) foust:Frame]))
   (define (basic-quil-corrections gate-g)
     "Map a Foust `Gate` to a list of Quil-compatible Foust `Gate`s followed by a correcting `Frame` s.t G = G1;G2;...;GN;GF."
     (match gate-g
       ((foust:Prep sign-s p _ qubit)
-       (Tuple (singleton (foust:Prep foust:Plus foust:Z foust:X qubit))
-              (cond
-                ((== p foust:X)
-                 (foust:frame-from-s (== sign-s foust:Plus) foust:Y qubit))
-                ((== p foust:Y)
-                 (foust:frame-from-s (== sign-s foust:Minus) foust:X qubit))
-                (True (default)))))
+       #[[(foust:Prep foust:Plus foust:Z foust:X qubit)]
+         (cond
+           ((== p foust:X)
+            (foust:frame-from-s (== sign-s foust:Plus) foust:Y qubit))
+           ((== p foust:Y)
+            (foust:frame-from-s (== sign-s foust:Minus) foust:X qubit))
+           (True (default)))])
       ((foust:Meas sign-s p qubit classical-variable-c)
        (if (and (== sign-s foust:Plus)
                 (== p foust:Z))
-           (Tuple (singleton gate-g) (default))
+           #[[gate-g] (default)]
            (let ((pre-correction (cond
                                    ((== p foust:X)
                                     (foust:R foust:Y
@@ -285,48 +286,51 @@ a mapping from variable IDs to dense memory addresses."
                                              (foust:Angle (if (== sign-s foust:Plus) 1/4 -1/4))
                                              qubit))
                                    (True (foust:PauliGate foust:X qubit)))))
-             (Tuple (make-list pre-correction
-                               (foust:Meas foust:Plus foust:Z qubit classical-variable-c))
-                    (foust:frame-inverse (foust:gate->frame pre-correction))))))
-      (_ (Tuple (singleton gate-g) (default)))))
+             #[[pre-correction
+                (foust:Meas foust:Plus foust:Z qubit classical-variable-c)]
+               (foust:frame-inverse (foust:gate->frame pre-correction))])))
+      (_ #[[gate-g] (default)])))
 
-  (declare dag-distance-helper ((map:Map UFix (tree:Tree UFix)) -> UFix -> UFix -> (List UFix) -> UFix))
+  (declare dag-distance-helper ((map:OrdMap UFix (tree:OrdTree UFix)) * UFix * UFix * (List UFix) -> UFix))
   (define (dag-distance-helper link-map from to visited)
-    (match (map:lookup link-map from)
-      ((Some tre) (match (tree:lookup tre to)
-                    ((Some _) 1)
-                    ((None)
-                     (match (iter:min!
-                             (map (fn (new-from)
-                                    (dag-distance-helper link-map new-from to (Cons from visited)))
-                                  (iter:filter! (complement (flip list:member visited)) (iter:into-iter tre))))
-                       ((Some x) (1+ x))
-                       ((None) (coalton-library/bits:not 0))))))
-      ((None) (error "Encountered unconnected qubit!"))))
+    "Return the length of a shortest path from `from` to `to` that avoids `visited`, or the
+largest `UFix` if there is no such path."
+    (let ((unreachable (coalton/bits:not 0)))
+      (match (map:lookup link-map from)
+        ((Some tre) (match (tree:lookup tre to)
+                      ((Some _) 1)
+                      ((None)
+                       (match (iter:min!
+                               (map (fn (new-from)
+                                      (dag-distance-helper link-map new-from to (Cons from visited)))
+                                    (iter:filter! (fn (new-from) (not (list:member new-from visited)))
+                                                  (iter:into-iter tre))))
+                         ((Some x) (if (== x unreachable) unreachable (1+ x)))
+                         ((None) unreachable)))))
+        ((None) (error "Encountered unconnected qubit!")))))
 
-  (declare dag-distance ((map:Map UFix (tree:Tree UFix)) -> UFix -> UFix -> UFix))
+  (declare dag-distance ((map:OrdMap UFix (tree:OrdTree UFix)) * UFix * UFix -> UFix))
   (define (dag-distance link-map from to)
-    (dag-distance-helper link-map from to Nil))
+    (dag-distance-helper link-map from to []))
 
-  (declare basic-quil-costs ((Optional (map:Map UFix (tree:Tree UFix))) -> foust:Gate -> IFix))
+  (declare basic-quil-costs ((Optional (map:OrdMap UFix (tree:OrdTree UFix))) * foust:Gate -> IFix))
   (define (basic-quil-costs wrapped-link-map gate-g)
     "Map a `TQE` gate to an `IFIX` reflecting the cost to implement the gate."
     (match gate-g
       ((foust:TQE pauli-operator-one pauli-operator-two index-one index-two _)
-       (pipe
-        (cond
-          ((== pauli-operator-one foust:Z)
-           (if (== pauli-operator-two foust:Y) 2 0))
-          ((== pauli-operator-one foust:X)
-           (if (== pauli-operator-two foust:Z) 0 2))
-          (True
-           (if (== pauli-operator-two foust:Y) 4 2)))
-        (match wrapped-link-map
-          ((Some link-map) (+ (into (* 3 (1- (dag-distance link-map index-one index-two))))))
-          ((None) id))))
+       (let ((cost (cond
+                     ((== pauli-operator-one foust:Z)
+                      (if (== pauli-operator-two foust:Y) 2 0))
+                     ((== pauli-operator-one foust:X)
+                      (if (== pauli-operator-two foust:Z) 0 2))
+                     (True
+                      (if (== pauli-operator-two foust:Y) 4 2)))))
+         (match wrapped-link-map
+           ((Some link-map) (+ (into (* 3 (1- (dag-distance link-map index-one index-two)))) cost))
+           ((None) cost))))
       (_ (error "Can only compute cost for TQE gates."))))
 
-  (declare basic-quil-then-swap?? (UFix -> UFix -> Boolean))
+  (declare basic-quil-then-swap?? (UFix * UFix -> Boolean))
   (define (basic-quil-then-swap?? _ _)
     "Indicate the kind of interaction between each pair of indexed qubits:
 
@@ -344,48 +348,48 @@ False if the interaction can be conjugated to a CZ with single-qubit Cliffords."
            (error "Expected only non-swapping TQEs for basic QUIL Foust.")
            (cond
              ((== pauli-operator-one foust:Y)
-              (concat (make-list (singleton (foust:R foust:X (foust:Angle 1/4) index-one))
-                                 (basic-quil-replacements (foust:TQE foust:Z
-                                                                     pauli-operator-two
-                                                                     index-one
-                                                                     index-two
-                                                                     then-swap?))
-                                 (singleton (foust:R foust:X (foust:Angle -1/4) index-one)))))
+              (concat [[(foust:R foust:X (foust:Angle 1/4) index-one)]
+                       (basic-quil-replacements (foust:TQE foust:Z
+                                                           pauli-operator-two
+                                                           index-one
+                                                           index-two
+                                                           then-swap?))
+                       [(foust:R foust:X (foust:Angle -1/4) index-one)]]))
              ((== pauli-operator-two foust:Y)
-              (concat (make-list (singleton (foust:R foust:X (foust:Angle 1/4) index-two))
-                                 (basic-quil-replacements (foust:TQE pauli-operator-one
-                                                                     foust:Z
-                                                                     index-one
-                                                                     index-two
-                                                                     then-swap?))
-                                 (singleton (foust:R foust:X (foust:Angle -1/4) index-two)))))
+              (concat [[(foust:R foust:X (foust:Angle 1/4) index-two)]
+                       (basic-quil-replacements (foust:TQE pauli-operator-one
+                                                           foust:Z
+                                                           index-one
+                                                           index-two
+                                                           then-swap?))
+                       [(foust:R foust:X (foust:Angle -1/4) index-two)]]))
              ((== pauli-operator-one foust:Z)
-              (singleton (foust:Controlled pauli-operator-two index-one index-two)))
+              [(foust:Controlled pauli-operator-two index-one index-two)])
              ((== pauli-operator-two foust:X)
-              (make-list (foust:H foust:Plus foust:Y index-one)
-                         (foust:Controlled foust:X index-one index-two)
-                         (foust:H foust:Plus foust:Y index-one)))
+              [(foust:H foust:Plus foust:Y index-one)
+               (foust:Controlled foust:X index-one index-two)
+               (foust:H foust:Plus foust:Y index-one)])
              (True
-              (singleton (foust:Controlled foust:X index-two index-one))))))
+              [(foust:Controlled foust:X index-two index-one)]))))
       ((foust:S p index-q)
        (if (== p foust:Z)
-           (singleton gate-g)
-           (singleton (foust:R p (foust:Angle 1/4) index-q))))
+           [gate-g]
+           [(foust:R p (foust:Angle 1/4) index-q)]))
       ((foust:SDag p index-q)
        (if (== p foust:Z)
-           (singleton gate-g)
-           (singleton (foust:R p (foust:Angle -1/4) index-q))))
+           [gate-g]
+           [(foust:R p (foust:Angle -1/4) index-q)]))
       ((foust:H sign-s p index-q)
        (if (and (== sign-s foust:Plus)
                 (== p foust:Y))
-           (singleton gate-g)
-           (make-list (foust:PauliGate (foust:next-pauli-operator p) index-q)
-                      (foust:R p (foust:Angle (if (== sign-s foust:Plus) 1/4 -1/4)) index-q))))
+           [gate-g]
+           [(foust:PauliGate (foust:next-pauli-operator p) index-q)
+            (foust:R p (foust:Angle (if (== sign-s foust:Plus) 1/4 -1/4)) index-q)]))
       ((foust:Permute sign-x sign-y sign-z index-q)
-       (pipe (make-list (foust:R foust:X (foust:Angle (if (== sign-x foust:Plus) -1/4 1/4)) index-q)
-                        (foust:R foust:Y (foust:Angle (if (== sign-y foust:Plus) -1/4 1/4)) index-q))
-             (if (== foust:Plus (msum (make-list sign-x sign-y sign-z))) id reverse)))
-      (_ (singleton gate-g)))))
+       (pipe [(foust:R foust:X (foust:Angle (if (== sign-x foust:Plus) -1/4 1/4)) index-q)
+              (foust:R foust:Y (foust:Angle (if (== sign-y foust:Plus) -1/4 1/4)) index-q)]
+             (if (== foust:Plus (msum [sign-x sign-y sign-z])) id reverse)))
+      (_ [gate-g]))))
 
 (coalton-toplevel
 
@@ -411,11 +415,11 @@ the first gate of the Circuit; repeat."
 
 (coalton-toplevel
 
-  (declare process-foust-assignment ((map:Map UFix QuilMemoryRef)
-                                     -> (map:Map UFix QuilMemoryRef)
-                                     -> (Tuple UFix foust:ClassicalExpression)
+  (declare process-foust-assignment ((map:OrdMap UFix QuilMemoryRef)
+                                     * (map:OrdMap UFix QuilMemoryRef)
+                                     * #[UFix foust:ClassicalExpression]
                                      -> (List QuilInstruction)))
-  (define (process-foust-assignment ro-map foustro-map (Tuple cvar-c cexpr-e))
+  (define (process-foust-assignment ro-map foustro-map #[cvar-c cexpr-e])
     "Given maps from classical variables to original and new classical addresses,
 
 construct a list of classical instructions equivalent to a classical assignment."
@@ -423,16 +427,14 @@ construct a list of classical instructions equivalent to a classical assignment.
       (map QuilBinaryClassicalInstruction
            (Cons (QuilClassicalMove
                   (make-quil-classical-move ro-address (if (foust:get-classical-expression-bit cexpr-e) 1 0)))
-                 (map (compose
-                       (fn (foustro-address)
-                         (QuilClassicalExclusiveOr
-                          (make-quil-classical-exclusive-or ro-address foustro-address)))
-                       (compose unwrap (map:lookup foustro-map)))
+                 (map (fn (cvar)
+                        (QuilClassicalExclusiveOr
+                         (make-quil-classical-exclusive-or ro-address (unwrap (map:lookup foustro-map cvar)))))
                       (foust:get-classical-expression-variables cexpr-e)))))))
 
 (coalton-toplevel
 
-  (declare build-executable-code (foust:Circuit -> (map:Map UFix QuilMemoryRef) -> FoustAtlas -> QuilExecutableCode))
+  (declare build-executable-code (foust:Circuit * (map:OrdMap UFix QuilMemoryRef) * FoustAtlas -> QuilExecutableCode))
   (define (build-executable-code final-circuit foustro-map foust-atlas)
     "Construct the executable code of a parsed program by compiling all `foust:Gate`s and
 
@@ -441,24 +443,29 @@ then compiling all classical assignments into a list of classical instructions t
                 (gates (foust:get-circuit-gates final-circuit))
                 (assignments (foust:get-assignments-instructions
                               (foust:get-circuit-assignments final-circuit))))
-            (append (map (foust-gate->quil-instruction foustro-map) gates)
-                    (concatmap (process-foust-assignment ro-map foustro-map)
+            (append (map (fn (gate-g) (foust-gate->quil-instruction foustro-map gate-g)) gates)
+                    (concatmap (fn (assignment) (process-foust-assignment ro-map foustro-map assignment))
                                (filter (fn (assignment)
-                                         (iter:any! (== (fst assignment)) (map:keys ro-map)))
+                                         (iter:any! (fn (cvar) (== (fst assignment) cvar)) (map:keys ro-map)))
                                        assignments))))
           QuilExecutableCode)))
 
 (coalton-toplevel
 
-  (declare foust-quil ((Optional QuilChipSpecification) -> Boolean -> foust:Circuit -> foust:Circuit))
+  (declare foust-quil ((Optional QuilChipSpecification) * Boolean -> foust:Circuit -> foust:Circuit))
   (define (foust-quil chip-specification preserve-state?)
     "Perform a `foust`, preserving the quantum state if `preserve-state?`, and applying
 
 the basic corrections, costs, and TQE spec functions."
     (let ((link-map (map get-chip-specification-links chip-specification)))
-      (foust:foust preserve-state? basic-quil-corrections (basic-quil-costs link-map) basic-quil-then-swap??)))
+      (fn (c)
+        (foust:foust preserve-state?
+                     basic-quil-corrections
+                     (fn (gate-g) (basic-quil-costs link-map gate-g))
+                     basic-quil-then-swap??
+                     c))))
 
-  (declare foust-parsed-program (QuilParsedProgram -> (Optional QuilChipSpecification) -> Boolean -> Boolean -> QuilParsedProgram))
+  (declare foust-parsed-program (QuilParsedProgram * (Optional QuilChipSpecification) * Boolean * Boolean -> QuilParsedProgram))
   (define (foust-parsed-program parsed-program chip-specification preserve-state? add-preparations?)
     "Foust a parsed program by compiling it to a `foust:Circuit, adding initial preparations if
 
@@ -473,22 +480,25 @@ if `print-progress?`."
           (final-circuit (pipe initial-circuit
                                (foust-quil chip-specification preserve-state?)
                                remove-entry-preparations
-                               (foust:map-circuit-gates (concatmap basic-quil-replacements)))))
+                               (fn (c)
+                                 (foust:map-circuit-gates (fn (gates) (concatmap basic-quil-replacements gates))
+                                                          c)))))
       (progn (match (handle-quil-memory-from-simplified-assignments
                      (foust:get-circuit-assignments final-circuit))
-               ((None) (pipe parsed-program-prime
-                             (set-parsed-program-executable-code!
-                              (build-executable-code final-circuit map:empty foust-atlas))))
-               ((Some (Tuple memory-descriptor foustro-map))
-                (pipe parsed-program-prime
-                      (map-parsed-program-memory-definitions! (Cons memory-descriptor))
-                      (set-parsed-program-executable-code!
-                       (build-executable-code final-circuit foustro-map foust-atlas)))))
+               ((None)
+                (set-parsed-program-executable-code!
+                 (build-executable-code final-circuit [=>] foust-atlas)
+                 parsed-program-prime))
+               ((Some #[memory-descriptor foustro-map])
+                (set-parsed-program-executable-code!
+                 (build-executable-code final-circuit foustro-map foust-atlas)
+                 (map-parsed-program-memory-definitions! (fn (descriptors) (Cons memory-descriptor descriptors))
+                                                         parsed-program-prime))))
              parsed-program-prime))))
 
 (cl:defun cl-foust-parsed-program (parsed-program cl:&key chip-specification (preserve-state-p cl:t) (add-preparations-p cl:nil))
-  (coalton (foust-parsed-program (lisp QuilParsedProgram () parsed-program)
-                                 (lisp (Optional QuilChipSpecification) ()
+  (coalton (foust-parsed-program (lisp (-> QuilParsedProgram) () parsed-program)
+                                 (lisp (-> (Optional QuilChipSpecification)) ()
                                    (cl:if chip-specification (Some chip-specification) None))
-                                 (lisp Boolean () preserve-state-p)
-                                 (lisp Boolean () add-preparations-p))))
+                                 (lisp (-> Boolean) () preserve-state-p)
+                                 (lisp (-> Boolean) () add-preparations-p))))

@@ -16,23 +16,24 @@ where X, Y, Z, H, S, T, E = HS³ω³, and W = ωI = exp(iπ/4)I"
 
   (define-instance (Eq Universal1)
     (define (== a b)
-      (lisp Boolean (a b)
+      (lisp (-> Boolean) (a b)
         (cl:eq a b))))
 
   (define-instance (Into HadamardT (List Universal1))
     (define (into ht)
       (match ht
-        ((HT-H) (make-list HGate))
+        ((HT-H) [HGate])
         ((HT-T^^ n)
          (match (mod n 8)
-           (0 Nil)
-           (1 (make-list TGate))
-           (2 (make-list SGate))
-           (3 (make-list TGate SGate))
-           (4 (make-list ZGate))
-           (5 (make-list TGate ZGate))
-           (6 (make-list SGate ZGate))
-           (7 (make-list TGate SGate ZGate)))))))
+           (0 [])
+           (1 [TGate])
+           (2 [SGate])
+           (3 [TGate SGate])
+           (4 [ZGate])
+           (5 [TGate ZGate])
+           (6 [SGate ZGate])
+           (7 [TGate SGate ZGate])
+           (_ (unreachable)))))))
 
   (repr :enum)
   (define-type OutputGate1
@@ -47,18 +48,18 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
       ((Cons gate gates)
        (list:append
         (match gate
-          ((TGate) (make-list Discrete-T))
-          ((HGate) (make-list Discrete-H))
-          ((SGate) (make-list Discrete-S))
-          ((ZGate) (make-list Discrete-S Discrete-S))
-          ((XGate) (make-list Discrete-H Discrete-S Discrete-S Discrete-H))
-          ((YGate) (<> (<> (make-list Discrete-H Discrete-S)
-                           (universal1->outputgate1 (make-list ZGate XGate)))
-                       (make-list Discrete-S Discrete-H)))
+          ((TGate) [Discrete-T])
+          ((HGate) [Discrete-H])
+          ((SGate) [Discrete-S])
+          ((ZGate) [Discrete-S Discrete-S])
+          ((XGate) [Discrete-H Discrete-S Discrete-S Discrete-H])
+          ((YGate) (<> (<> [Discrete-H Discrete-S]
+                           (universal1->outputgate1 [ZGate XGate]))
+                       [Discrete-S Discrete-H]))
           ((EGate) (Cons Discrete-H (list:repeat 3 Discrete-S)))
-          ((WGate) nil))
+          ((WGate) []))
         (universal1->outputgate1 gates)))
-      ((Nil) Nil)))
+      ((Nil) [])))
 
   (define-instance (Into OutputGate1 Universal1)
     (define (into g)
@@ -76,14 +77,14 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
      (Modulo #.(nat-type 8))))
 
   (declare cliffordgates1-get-encoding
-           (CliffordGates1 -> (Tuple4 Integer Integer Integer Integer)))
+           (CliffordGates1 -> #[Integer Integer Integer Integer]))
   (define (cliffordgates1-get-encoding c)
-    "For a CliffordGates1 element C = E^a X^b S^c ω^d return (Tuple4 a b c d)."
+    "For a CliffordGates1 element C = E^a X^b S^c ω^d return #[a b c d]."
     (match c
-      ((CliffordGates1 a b c d) (Tuple4 (modulo->integer a)
-                                        (modulo->integer b)
-                                        (modulo->integer c)
-                                        (modulo->integer d)))))
+      ((CliffordGates1 a b c d) #[(modulo->integer a)
+                                  (modulo->integer b)
+                                  (modulo->integer c)
+                                  (modulo->integer d)])))
 
   (define-instance (Eq CliffordGates1)
     (define (== a b)
@@ -114,32 +115,33 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
   (define-instance (Into CliffordTCommutator (List Universal1))
     (define (into c)
       (match c
-        ((Commute-I) Nil)
-        ((Commute-H) (make-list HGate))
-        ((Commute-SH) (make-list SGate HGate)))))
+        ((Commute-I) [])
+        ((Commute-H) [HGate])
+        ((Commute-SH) [SGate HGate]))))
 
   (declare cliffordgates1-commute-t
-           (CliffordGates1 -> (Tuple CliffordTCommutator CliffordGates1)))
+           (CliffordGates1 -> #[CliffordTCommutator CliffordGates1]))
   (define (cliffordgates1-commute-t c)
-    "For a given C return a (Tuple K C') such that CT = KTC."
+    "For a given C return #[K C'] such that CT = KTC."
     (match c
       ((CliffordGates1 a1 b1 c1 d1)
        (progn
          (let make-result =
            (fn (e c2 d2)
-             (Tuple e (CliffordGates1 0 b1 (+ c1 c2) (+ d1 d2)))))
-         (match (Tuple (modulo->integer a1) (modulo->integer b1))
-           ((Tuple 0 0) (make-result Commute-I 0 0))
-           ((Tuple 0 1) (make-result Commute-I 1 7))
-           ((Tuple 1 0) (make-result Commute-H 3 3))
-           ((Tuple 1 1) (make-result Commute-H 2 0))
-           ((Tuple 2 0) (make-result Commute-SH 0 5))
-           ((Tuple 2 1) (make-result Commute-SH 1 4)))))))
+             #[e (CliffordGates1 0 b1 (+ c1 c2) (+ d1 d2))]))
+         (match #[(modulo->integer a1) (modulo->integer b1)]
+           (#[0 0] (make-result Commute-I 0 0))
+           (#[0 1] (make-result Commute-I 1 7))
+           (#[1 0] (make-result Commute-H 3 3))
+           (#[1 1] (make-result Commute-H 2 0))
+           (#[2 0] (make-result Commute-SH 0 5))
+           (#[2 1] (make-result Commute-SH 1 4))
+           (_ (unreachable)))))))
 
   (define-instance (Into CliffordGates1 (List Universal1))
     (define (into c)
       (match (cliffordgates1-get-encoding c)
-        ((Tuple4 a b c d)
+        (#[a b c d]
          (<> (<> (list:repeat (fromInt a) EGate)
                  (list:repeat (fromInt b) XGate))
              (<> (list:repeat (fromInt c) SGate)
@@ -148,15 +150,15 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
   (define-instance (Into CliffordGates1 (List OutputGate1))
     (define (into c)
       (match (cliffordgates1-get-encoding c)
-        ((Tuple4 a b c _)
+        (#[a b c _]
          (<> (list:concat
               (list:repeat (fromInt a)
                 ;; E = HSSS (ɷ^3)
-                (make-list Discrete-H Discrete-S Discrete-S Discrete-S)))
+                [Discrete-H Discrete-S Discrete-S Discrete-S]))
              (<> (list:concat
                   (list:repeat (fromInt b)
                     ;; X = HSSH
-                    (make-list Discrete-H Discrete-S Discrete-S Discrete-H)))
+                    [Discrete-H Discrete-S Discrete-S Discrete-H]))
                  (list:repeat (fromInt c) Discrete-S)))))))
 
   (define-instance (Into Universal1 (Optional CliffordGates1))
@@ -188,7 +190,7 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
   (define-instance (Into CliffordGates1 (Unitary2 RootUnity8 (Cyclotomic8 Dyadic)))
     (define (into c)
       (match (cliffordgates1-get-encoding c)
-        ((Tuple4 a b c d)
+        (#[a b c d]
          (@ (@ (@^ (into EGate) a )
                (@^ (into XGate) b))
             (@ (@^ (into SGate) c)
@@ -201,7 +203,7 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
   (define-instance (Into CliffordGates1 (Clifford #.(nat-type 1)))
     (define (into c)
       (match (cliffordgates1-get-encoding c)
-        ((Tuple4 a b c d)
+        (#[a b c d]
          ;;       E^a
          (@ (@ (@^ (clifford-element X -> Y Z -> X) a)
                ;; X^b
@@ -219,12 +221,12 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
 
   (define-instance (Composable CliffordGates1 CliffordGates1 CliffordGates1)
     (define (apply m1 m2)
-      (match (Tuple m1 m2)
-        ((Tuple
-          ;; M1 = E^a1 X^b1 S^c1 W^d1
-          (CliffordGates1 a1 b1 c1 d1)
-          ;; M2 = E^a2 X^b2 S^c2 W^d2
-          (CliffordGates1 a2 b2 c2 d2))
+      (match #[m1 m2]
+        (#[
+           ;; M1 = E^a1 X^b1 S^c1 W^d1
+           (CliffordGates1 a1 b1 c1 d1)
+           ;; M2 = E^a2 X^b2 S^c2 W^d2
+           (CliffordGates1 a2 b2 c2 d2)]
          ;; M1 M2 = (E^a1 X^b1 S^c1) W^d1 E^a2 (X^b2 S^c2 W^d2)
          ;; M1 M2 = E^a1 (X^b1 S^c1 E^a2) X^b2 S^c2 W^d2 W^d1
          (match (cliffordgates1-xse->exsw b1 c1 a2)
@@ -234,7 +236,7 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
             ;; M1 M2 = (E^a1) E^a3 X^b3 (S^c3 X^b2) S^c2 W^d3 W^d1 W^d2
             (match (cliffordgates1-sx->sw c3 b2)
               ;; M1 M2 = (E^a1) E^a3 X^b3 (X^b2 S^c4 W^d4) S^c2 W^d3 W^d1 W^d2
-              ((Tuple c4 d4)
+              (#[c4 d4]
                (CliffordGates1
                 ;; M1 M2 = (E^a1 E^a3) (X^b3 X^b2) (S^c4 S^c2) (W^d4 W^d3 W^d1 W^d2)
                 (+ a1 a3) (+ b2 b3) (+ c2 c4) (+ (+ d1 d2) (+ d3 d4)))))))))))
@@ -246,34 +248,34 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
     (define (inverse m)
       (match m
         ((CliffordGates1 a b c d)
-         (match (Tuple3 (modulo->integer a)
-                        (modulo->integer b)
-                        (modulo->integer c))
-           ;;Tuple3 0 0 0) (CliffordGates1 0 0 0 (- 0 d)))
-           ((Tuple3 0 0 1) (CliffordGates1 0 0 3 (- 0 d)))
-           ;;Tuple3 0 0 2) (CliffordGates1 0 0 2 (- 0 d)))
-           ((Tuple3 0 0 3) (CliffordGates1 0 0 1 (- 0 d)))
-           ;;Tuple3 0 1 0) (CliffordGates1 0 1 0 (- 0 d)))
-           ((Tuple3 0 1 1) (CliffordGates1 0 1 1 (- 6 d)))
-           ((Tuple3 0 1 2) (CliffordGates1 0 1 2 (- 4 d)))
-           ((Tuple3 0 1 3) (CliffordGates1 0 1 3 (- 2 d)))
-           ((Tuple3 1 0 0) (CliffordGates1 2 0 0 (- 0 d)))
-           ((Tuple3 1 0 1) (CliffordGates1 1 0 1 (- 2 d)))
-           ((Tuple3 1 0 2) (CliffordGates1 2 1 0 (- 0 d)))
-           ((Tuple3 1 0 3) (CliffordGates1 1 1 3 (- 4 d)))
-           ((Tuple3 1 1 0) (CliffordGates1 2 1 2 (- 2 d)))
-           ((Tuple3 1 1 1) (CliffordGates1 1 1 1 (- 6 d)))
-           ((Tuple3 1 1 2) (CliffordGates1 2 0 2 (- 2 d)))
-           ((Tuple3 1 1 3) (CliffordGates1 1 0 3 (- 4 d)))
-           ((Tuple3 2 0 0) (CliffordGates1 1 0 0 (- 0 d)))
-           ((Tuple3 2 0 1) (CliffordGates1 2 1 3 (- 6 d)))
-           ((Tuple3 2 0 2) (CliffordGates1 1 1 2 (- 2 d)))
-           ((Tuple3 2 0 3) (CliffordGates1 2 0 3 (- 6 d)))
-           ((Tuple3 2 1 0) (CliffordGates1 1 0 2 (- 0 d)))
-           ((Tuple3 2 1 1) (CliffordGates1 2 1 1 (- 6 d)))
-           ((Tuple3 2 1 2) (CliffordGates1 1 1 0 (- 2 d)))
-           ((Tuple3 2 1 3) (CliffordGates1 2 0 1 (- 6 d)))
-           ((Tuple3 a b c)
+         (match #[(modulo->integer a)
+                  (modulo->integer b)
+                  (modulo->integer c)]
+           ;; (#[0 0 0] (CliffordGates1 0 0 0 (- 0 d)))
+           (#[0 0 1] (CliffordGates1 0 0 3 (- 0 d)))
+           ;; (#[0 0 2] (CliffordGates1 0 0 2 (- 0 d)))
+           (#[0 0 3] (CliffordGates1 0 0 1 (- 0 d)))
+           ;; (#[0 1 0] (CliffordGates1 0 1 0 (- 0 d)))
+           (#[0 1 1] (CliffordGates1 0 1 1 (- 6 d)))
+           (#[0 1 2] (CliffordGates1 0 1 2 (- 4 d)))
+           (#[0 1 3] (CliffordGates1 0 1 3 (- 2 d)))
+           (#[1 0 0] (CliffordGates1 2 0 0 (- 0 d)))
+           (#[1 0 1] (CliffordGates1 1 0 1 (- 2 d)))
+           (#[1 0 2] (CliffordGates1 2 1 0 (- 0 d)))
+           (#[1 0 3] (CliffordGates1 1 1 3 (- 4 d)))
+           (#[1 1 0] (CliffordGates1 2 1 2 (- 2 d)))
+           (#[1 1 1] (CliffordGates1 1 1 1 (- 6 d)))
+           (#[1 1 2] (CliffordGates1 2 0 2 (- 2 d)))
+           (#[1 1 3] (CliffordGates1 1 0 3 (- 4 d)))
+           (#[2 0 0] (CliffordGates1 1 0 0 (- 0 d)))
+           (#[2 0 1] (CliffordGates1 2 1 3 (- 6 d)))
+           (#[2 0 2] (CliffordGates1 1 1 2 (- 2 d)))
+           (#[2 0 3] (CliffordGates1 2 0 3 (- 6 d)))
+           (#[2 1 0] (CliffordGates1 1 0 2 (- 0 d)))
+           (#[2 1 1] (CliffordGates1 2 1 1 (- 6 d)))
+           (#[2 1 2] (CliffordGates1 1 1 0 (- 2 d)))
+           (#[2 1 3] (CliffordGates1 2 0 1 (- 6 d)))
+           (#[a b c]
             (CliffordGates1 (fromInt a) (fromInt b) (fromInt c) (- 0 d)))))))
     (define (safe-inverse m)
       (Some (inverse m))))
@@ -311,48 +313,48 @@ simplification see (List Universal1) to MAForm to (List OutputGate1)."
     "For a S^C X^B return an equivalent S^C' W^D'"
     (the-modulo 2 b)
     (the-modulo 4 c)
-    (match (Tuple (modulo->integer b) (modulo->integer c))
-      ;;Tuple 0 0) (Tuple 0 0))
-      ((Tuple 1 0) (Tuple 0 0))
-      ;;Tuple 0 1) (Tuple 1 0))
-      ;;Tuple 0 2) (Tuple 2 0))
-      ;;Tuple 0 3) (Tuple 3 0))
-      ((Tuple 1 1) (Tuple 3 2))
-      ((Tuple 1 2) (Tuple 2 4))
-      ((Tuple 1 3) (Tuple 1 6))
-      ((Tuple y x)
-       (Tuple (the-modulo 4 (fromInt x)) (the-modulo 8 (fromInt y))))))
+    (match #[(modulo->integer b) (modulo->integer c)]
+      ;; (#[0 0] #[0 0])
+      (#[1 0] #[0 0])
+      ;; (#[0 1] #[1 0])
+      ;; (#[0 2] #[2 0])
+      ;; (#[0 3] #[3 0])
+      (#[1 1] #[3 2])
+      (#[1 2] #[2 4])
+      (#[1 3] #[1 6])
+      (#[y x]
+       #[(the-modulo 4 (fromInt x)) (the-modulo 8 (fromInt y))])))
 
   (define (cliffordgates1-xse->exsw b c a)
     "For a X^B S^C E^A return an equivalent E^A' X^B' S^C' W^D'"
     (the-modulo 3 a)
     (the-modulo 2 b)
     (the-modulo 4 c)
-    (match (Tuple3 (modulo->integer a)
-                   (modulo->integer b)
-                   (modulo->integer c))
-      ;;Tuple3 0 0 0) (CliffordGates1 0 0 0 0))
-      ;;Tuple3 1 0 0) (CliffordGates1 1 0 0 0))
-      ;;Tuple3 2 0 0) (CliffordGates1 2 0 0 0))
-      ;;Tuple3 0 0 1) (CliffordGates1 0 0 1 0))
-      ((Tuple3 1 0 1) (CliffordGates1 2 0 3 6))
-      ((Tuple3 2 0 1) (CliffordGates1 1 1 3 4))
-      ;;Tuple3 0 0 2) (CliffordGates1 0 0 2 0))
-      ((Tuple3 1 0 2) (CliffordGates1 1 1 2 2))
-      ((Tuple3 2 0 2) (CliffordGates1 2 1 0 0))
-      ;;Tuple3 0 0 3) (CliffordGates1 0 0 3 0))
-      ((Tuple3 1 0 3) (CliffordGates1 2 1 3 6))
-      ((Tuple3 2 0 3) (CliffordGates1 1 0 1 2))
-      ;;Tuple3 0 1 0) (CliffordGates1 0 1 0 0))
-      ((Tuple3 1 1 0) (CliffordGates1 1 0 2 0))
-      ((Tuple3 2 1 0) (CliffordGates1 2 1 2 2))
-      ;;Tuple3 0 1 1) (CliffordGates1 0 1 1 0))
-      ((Tuple3 1 1 1) (CliffordGates1 2 1 1 0))
-      ((Tuple3 2 1 1) (CliffordGates1 1 1 1 0))
-      ;;Tuple3 0 1 2) (CliffordGates1 0 1 2 0))
-      ((Tuple3 1 1 2) (CliffordGates1 1 1 0 6))
-      ((Tuple3 2 1 2) (CliffordGates1 2 0 2 6))
-      ;;Tuple3 0 1 3) (CliffordGates1 0 1 3 0))
-      ((Tuple3 1 1 3) (CliffordGates1 2 0 1 4))
-      ((Tuple3 2 1 3) (CliffordGates1 1 0 3 2))
-      ((Tuple3 a b c) (cliffordgates1-from-integers a b c 0)))))
+    (match #[(modulo->integer a)
+             (modulo->integer b)
+             (modulo->integer c)]
+      ;; (#[0 0 0] (CliffordGates1 0 0 0 0))
+      ;; (#[1 0 0] (CliffordGates1 1 0 0 0))
+      ;; (#[2 0 0] (CliffordGates1 2 0 0 0))
+      ;; (#[0 0 1] (CliffordGates1 0 0 1 0))
+      (#[1 0 1] (CliffordGates1 2 0 3 6))
+      (#[2 0 1] (CliffordGates1 1 1 3 4))
+      ;; (#[0 0 2] (CliffordGates1 0 0 2 0))
+      (#[1 0 2] (CliffordGates1 1 1 2 2))
+      (#[2 0 2] (CliffordGates1 2 1 0 0))
+      ;; (#[0 0 3] (CliffordGates1 0 0 3 0))
+      (#[1 0 3] (CliffordGates1 2 1 3 6))
+      (#[2 0 3] (CliffordGates1 1 0 1 2))
+      ;; (#[0 1 0] (CliffordGates1 0 1 0 0))
+      (#[1 1 0] (CliffordGates1 1 0 2 0))
+      (#[2 1 0] (CliffordGates1 2 1 2 2))
+      ;; (#[0 1 1] (CliffordGates1 0 1 1 0))
+      (#[1 1 1] (CliffordGates1 2 1 1 0))
+      (#[2 1 1] (CliffordGates1 1 1 1 0))
+      ;; (#[0 1 2] (CliffordGates1 0 1 2 0))
+      (#[1 1 2] (CliffordGates1 1 1 0 6))
+      (#[2 1 2] (CliffordGates1 2 0 2 6))
+      ;; (#[0 1 3] (CliffordGates1 0 1 3 0))
+      (#[1 1 3] (CliffordGates1 2 0 1 4))
+      (#[2 1 3] (CliffordGates1 1 0 3 2))
+      (#[a b c] (cliffordgates1-from-integers a b c 0)))))

@@ -48,9 +48,9 @@
 
   (define-instance ((Eq :a) => (Eq (Cyclotomic8 :a)))
     (define (== p q)
-      (match (Tuple p q)
-        ((Tuple (Cyclotomic8 a1 b1 c1 d1)
-                (Cyclotomic8 a2 b2 c2 d2))
+      (match #[p q]
+        (#[(Cyclotomic8 a1 b1 c1 d1)
+           (Cyclotomic8 a2 b2 c2 d2)]
          (and (== a1 a2) (== b1 b2) (== c1 c2) (== d1 d2))))))
 
   (define-instance ((Hash :a) => (Hash (Cyclotomic8 :a)))
@@ -63,19 +63,19 @@
 
   (define-instance ((Num :a) => (Num (Cyclotomic8 :a)))
     (define (+ p q)
-      (match (Tuple p q)
-        ((Tuple (Cyclotomic8 a1 b1 c1 d1)
-                (Cyclotomic8 a2 b2 c2 d2))
+      (match #[p q]
+        (#[(Cyclotomic8 a1 b1 c1 d1)
+           (Cyclotomic8 a2 b2 c2 d2)]
          (Cyclotomic8 (+ a1 a2) (+ b1 b2) (+ c1 c2) (+ d1 d2)))))
     (define (- p q)
-      (match (Tuple p q)
-        ((Tuple (Cyclotomic8 a1 b1 c1 d1)
-                (Cyclotomic8 a2 b2 c2 d2))
+      (match #[p q]
+        (#[(Cyclotomic8 a1 b1 c1 d1)
+           (Cyclotomic8 a2 b2 c2 d2)]
          (Cyclotomic8 (- a1 a2) (- b1 b2) (- c1 c2) (- d1 d2)))))
     (define (* p q)
-      (match (Tuple p q)
-        ((Tuple (Cyclotomic8 a1 b1 c1 d1)
-                (Cyclotomic8 a2 b2 c2 d2))
+      (match #[p q]
+        (#[(Cyclotomic8 a1 b1 c1 d1)
+           (Cyclotomic8 a2 b2 c2 d2)]
          (Cyclotomic8
           (+ (+ (* c1 b2) (* b1 c2)) (+ (* a1 d2) (* d1 a2)))
           (+ (- (* c1 c2) (* a1 a2)) (+ (* b1 d2) (* d1 b2)))
@@ -170,7 +170,7 @@
          ;; (e^(iπ/4)) - (e^(3iπ/4)) = √2
          (* (into (root2-root-part a)) (Cyclotomic8 -1 0 1 0)))))
 
-  (define-instance ((Num :a) (Into :a (Cyclotomic8 :a)) (Complex :a)
+  (define-instance ((Num :a) (Into :a (Cyclotomic8 :a)) (ComplexComponent :a)
                     => (Into (Complex :a) (Cyclotomic8 :a)))
     (define (into a)
       (+ (into (real-part a))
@@ -193,7 +193,7 @@
           (+ (s* c (cis (/ pi 4)))
              (complex d 0))))))
 
-  (define-instance ((Complex :a)
+  (define-instance ((ComplexComponent :a)
                     => (Into (Root2plex (Complex :a)) (Cyclotomic8 :a)))
     (define (into a)
       (Cyclotomic8
@@ -209,7 +209,7 @@
           (real-part (root2-root-part a)))
        (real-part (root2-real-part a)))))
 
-  (define-instance ((Complex :a)
+  (define-instance ((ComplexComponent :a)
                     => (Into (Complex (Root2plex :a)) (Cyclotomic8 :a)))
     (define (into a)
       ;; a + b√2 + (c + d√2)i

@@ -57,21 +57,18 @@
                (generate-maform-output-with-double
                 trials prime-checks epsilon reduced-theta))))
     ;; Brute force if no sequence was found (extremely unlikely, but /possible/)
-    (etypecase sequence
-      (coalton-library/classes::Optional/None
-       (setf sequence (generate-maform-output-with-double
-                       64 (* 2 prime-checks) (* epsilon 99/100) reduced-theta)))
-      (coalton-library/classes::Optional/Some nil))
+    (when (coalton/optional:none? sequence)
+      (setf sequence (generate-maform-output-with-double
+                      64 (* 2 prime-checks) (* epsilon 99/100) reduced-theta)))
 
-    (etypecase sequence
-      (coalton-library/classes::Optional/None
-       ;; Almost certainly a bug if no solution is found
-       (cl:error "No RZ solution was found within ~,2E of an angle ~E "
-                 epsilon theta))
-      (coalton-library/classes::Optional/Some
-       (dolist (x (coalton-library/optional:from-some
-                   "Could not descructure SOME." sequence))
-         (ecase x
-           (OutputGate1/Discrete-H (q:inst "H" () q))
-           (OutputGate1/Discrete-S (q:inst "S" () q))
-           (OutputGate1/Discrete-T (q:inst "T" () q))))))))
+    ;; Almost certainly a bug if no solution is found
+    (when (coalton/optional:none? sequence)
+      (cl:error "No RZ solution was found within ~,2E of an angle ~E "
+                epsilon theta))
+
+    (dolist (x (coalton/optional:from-some
+                "Could not descructure SOME." sequence))
+      (ecase x
+        (OutputGate1/Discrete-H (q:inst "H" () q))
+        (OutputGate1/Discrete-S (q:inst "S" () q))
+        (OutputGate1/Discrete-T (q:inst "T" () q))))))

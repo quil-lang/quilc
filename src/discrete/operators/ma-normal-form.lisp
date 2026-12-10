@@ -22,14 +22,14 @@
   (define-instance (Into LeftMAForm (List Universal1))
     (define (into c)
       (match c
-        ((Left-I) Nil)
-        ((Left-T) (make-list TGate)))))
+        ((Left-I) [])
+        ((Left-T) [TGate]))))
 
   (define-instance (Into LeftMAForm (List OutputGate1))
     (define (into c)
       (match c
-        ((Left-I) Nil)
-        ((Left-T) (make-list Discrete-T)))))
+        ((Left-I) [])
+        ((Left-T) [Discrete-T]))))
 
   (define-instance (Into LeftMAForm (Unitary2 RootUnity8 (Cyclotomic8 Dyadic)))
     (define (into c)
@@ -51,14 +51,14 @@
   (define-instance (Into MidMAForm (List Universal1))
     (define (into c)
       (match c
-        ((Mid-HT) (make-list HGate TGate))
-        ((Mid-SHT) (make-list SGate HGate TGate)))))
+        ((Mid-HT) [HGate TGate])
+        ((Mid-SHT) [SGate HGate TGate]))))
 
   (define-instance (Into MidMAForm (List OutputGate1))
     (define (into c)
       (match c
-        ((Mid-HT) (make-list Discrete-H Discrete-T))
-        ((Mid-SHT) (make-list Discrete-S Discrete-H Discrete-T)))))
+        ((Mid-HT) [Discrete-H Discrete-T])
+        ((Mid-SHT) [Discrete-S Discrete-H Discrete-T]))))
 
   (define (right-apply-t mid)
     (match mid
@@ -97,13 +97,13 @@
             ;; CT = KTC'
             (match (cliffordgates1-commute-t c)
               ;; _ CT = _ HTC'
-              ((Tuple (Commute-H) c-prime)
+              (#[(Commute-H) c-prime]
                (MAForm left (backwards-snoc rlist Mid-HT) c-prime))
               ;; _ CT = _ SHTC'
-              ((Tuple (Commute-SH) c-prime)
+              (#[(Commute-SH) c-prime]
                (MAForm left (backwards-snoc rlist Mid-SHT) c-prime))
               ;; _ CT = _ ITC'
-              ((Tuple (Commute-I) c-prime)
+              (#[(Commute-I) c-prime]
                (match rlist
                  ;; (_ H T) T C' = _ (H S C')
                  ((Backwards (Cons mid rlist))
@@ -116,8 +116,8 @@
                     ((Left-I) (MAForm Left-T rlist c-prime)))))))))))))
 
   (define-instance (Into (List Universal1) MAForm)
-    (define into
-      (fold apply identity)))
+    (define (into gates)
+      (fold apply identity gates)))
 
   (declare hadamardts->cliffordtgates ((List HadamardT) -> (List Universal1)))
   (define (hadamardts->cliffordtgates ht)
@@ -148,4 +148,6 @@
 
   (define-instance (Identity MAForm)
     (define identity
-      (MAForm Left-I (Backwards Nil) identity))))
+      ;; The CliffordGates1 identity; naming `identity` here would be rejected
+      ;; as a recursive value method.
+      (MAForm Left-I (Backwards []) (CliffordGates1 0 0 0 0)))))

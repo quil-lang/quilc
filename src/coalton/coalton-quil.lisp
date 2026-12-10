@@ -9,8 +9,8 @@
    #:coalton
    #:coalton-prelude)
   (:local-nicknames
-   (#:tree #:coalton-library/ord-tree)
-   (#:map #:coalton-library/ord-map))
+   (#:tree #:coalton/ordtree)
+   (#:map #:coalton/ordmap))
   (:export
    #:QuilMemoryRef
    #:QuilMemoryDescriptor
@@ -129,7 +129,7 @@
   (repr :native cl:hash-table)
   (define-type QuilGateInformation)
 
-  (repr :native cl-quil:rewiring)
+  (repr :native cl-quil.frontend:rewiring)
   (define-type QuilRewiring))
 
 (coalton-toplevel
@@ -140,12 +140,12 @@
 
   (define-instance (Into ClQuilMeasurement QuilMeasurement)
     (define (into measurement-m)
-      (lisp QuilMeasurement (measurement-m)
+      (lisp (-> QuilMeasurement) (measurement-m)
         (adt:match cl-quil:measurement measurement-m
           ((cl-quil:measure)
-           (coalton (QuilMeasure (lisp QuilMeasure () measurement-m))))
+           (coalton (QuilMeasure (lisp (-> QuilMeasure) () measurement-m))))
           ((cl-quil:measure-discard)
-           (coalton (QuilMeasureDiscard (lisp QuilMeasureDiscard () measurement-m))))
+           (coalton (QuilMeasureDiscard (lisp (-> QuilMeasureDiscard) () measurement-m))))
           (_ (coalton (error "Unexcepted cl-quil:measurement.
 
 Must be in {cl-quil:measure, cl-quil:measure-discard}.")))))))
@@ -153,9 +153,9 @@ Must be in {cl-quil:measure, cl-quil:measure-discard}.")))))))
     (define (into measurement-m)
       (match measurement-m
         ((QuilMeasure measure-m)
-         (lisp ClQuilMeasurement (measure-m) measure-m))
+         (lisp (-> ClQuilMeasurement) (measure-m) measure-m))
         ((QuilMeasureDiscard measure-discard-m)
-         (lisp ClQuilMeasurement (measure-discard-m) measure-discard-m)))))
+         (lisp (-> ClQuilMeasurement) (measure-discard-m) measure-discard-m)))))
   (define-instance (Iso QuilMeasurement ClQuilMeasurement)))
 
 (coalton-toplevel
@@ -166,12 +166,12 @@ Must be in {cl-quil:measure, cl-quil:measure-discard}.")))))))
 
   (define-instance (Into ClQuilBinaryClassicalInstruction QuilBinaryClassicalInstruction)
     (define (into instruction-i)
-      (lisp QuilBinaryClassicalInstruction (instruction-i)
+      (lisp (-> QuilBinaryClassicalInstruction) (instruction-i)
         (adt:match cl-quil:binary-classical-instruction instruction-i
           ((cl-quil:classical-move)
-           (coalton (QuilClassicalMove (lisp QuilClassicalMove () instruction-i))))
+           (coalton (QuilClassicalMove (lisp (-> QuilClassicalMove) () instruction-i))))
           ((cl-quil:classical-exclusive-or)
-           (coalton (QuilClassicalExclusiveOr (lisp QuilClassicalExclusiveOr () instruction-i))))
+           (coalton (QuilClassicalExclusiveOr (lisp (-> QuilClassicalExclusiveOr) () instruction-i))))
           (_ (coalton (error "Unexpected cl-quil:classical-instruction.
 
 Must be in {cl-quil:classical-move, cl-quil:classical-exclusive-or}.")))))))
@@ -179,20 +179,20 @@ Must be in {cl-quil:classical-move, cl-quil:classical-exclusive-or}.")))))))
     (define (into instruction-i)
       (match instruction-i
         ((QuilClassicalMove classical-move-m)
-         (lisp ClQuilBinaryClassicalInstruction (classical-move-m) classical-move-m))
+         (lisp (-> ClQuilBinaryClassicalInstruction) (classical-move-m) classical-move-m))
         ((QuilClassicalExclusiveOr classical-exclusive-or-x)
-         (lisp ClQuilBinaryClassicalInstruction (classical-exclusive-or-x) classical-exclusive-or-x)))))
+         (lisp (-> ClQuilBinaryClassicalInstruction) (classical-exclusive-or-x) classical-exclusive-or-x)))))
   (define-instance (Iso QuilBinaryClassicalInstruction ClQuilBinaryClassicalInstruction)))
 
 (coalton-toplevel
 
   (define-instance (Into ClQuilMeasurement ClQuilInstruction)
     (define (into measurement-m)
-      (lisp ClQuilInstruction (measurement-m) measurement-m)))
+      (lisp (-> ClQuilInstruction) (measurement-m) measurement-m)))
 
   (define-instance (Into ClQuilBinaryClassicalInstruction ClQuilInstruction)
     (define (into classical-instruction-i)
-      (lisp ClQuilInstruction (classical-instruction-i) classical-instruction-i)))
+      (lisp (-> ClQuilInstruction) (classical-instruction-i) classical-instruction-i)))
 
   (define-type QuilInstruction
     (QuilGateApplication QuilGateApplication)
@@ -203,18 +203,18 @@ Must be in {cl-quil:classical-move, cl-quil:classical-exclusive-or}.")))))))
 
   (define-instance (Into ClQuilInstruction QuilInstruction)
     (define (into instruction-i)
-      (lisp QuilInstruction (instruction-i)
+      (lisp (-> QuilInstruction) (instruction-i)
         (adt:match cl-quil:instruction instruction-i
           ((cl-quil:gate-application)
-           (coalton (QuilGateApplication (lisp QuilGateApplication () instruction-i))))
+           (coalton (QuilGateApplication (lisp (-> QuilGateApplication) () instruction-i))))
           ((cl-quil:measurement)
-           (coalton (QuilMeasurement (into (lisp ClQuilMeasurement () instruction-i)))))
+           (coalton (QuilMeasurement (into (lisp (-> ClQuilMeasurement) () instruction-i)))))
           ((cl-quil:binary-classical-instruction)
-           (coalton (QuilBinaryClassicalInstruction (into (lisp ClQuilBinaryClassicalInstruction () instruction-i)))))
+           (coalton (QuilBinaryClassicalInstruction (into (lisp (-> ClQuilBinaryClassicalInstruction) () instruction-i)))))
           ((cl-quil:pragma)
-           (coalton (QuilPragma (lisp QuilPragma () instruction-i))))
+           (coalton (QuilPragma (lisp (-> QuilPragma) () instruction-i))))
           ((cl-quil:halt)
-           (coalton (QuilHalt (lisp QuilHalt () instruction-i))))
+           (coalton (QuilHalt (lisp (-> QuilHalt) () instruction-i))))
           (_ (coalton (error "Unexpected cl-quil:instruction.
 
 Must be in {cl-quil:gate-application, cl-quil:measurement, cl-quil:binary-classical-instruction, cl-quil:pragma, cl-quil:halt}.")))))))
@@ -222,15 +222,15 @@ Must be in {cl-quil:gate-application, cl-quil:measurement, cl-quil:binary-classi
     (define (into instruction-i)
       (match instruction-i
         ((QuilGateApplication gate-application-g)
-         (lisp ClQuilInstruction (gate-application-g) gate-application-g))
+         (lisp (-> ClQuilInstruction) (gate-application-g) gate-application-g))
         ((QuilMeasurement measurement-m)
          (into (as ClQuilMeasurement measurement-m)))
         ((QuilBinaryClassicalInstruction classical-instruction-i)
          (into (as ClQuilBinaryClassicalInstruction classical-instruction-i)))
         ((QuilPragma pragma-p)
-         (lisp ClQuilInstruction (pragma-p) pragma-p))
+         (lisp (-> ClQuilInstruction) (pragma-p) pragma-p))
         ((QuilHalt halt-h)
-         (lisp ClQuilInstruction (halt-h) halt-h)))))
+         (lisp (-> ClQuilInstruction) (halt-h) halt-h)))))
   (define-instance (Iso QuilInstruction ClQuilInstruction)))
 
 (coalton-toplevel
@@ -241,12 +241,12 @@ Must be in {cl-quil:gate-application, cl-quil:measurement, cl-quil:binary-classi
 
   (define-instance (into ClQuilOperatorDescription QuilOperatorDescription)
     (define (into operator-description-o)
-      (lisp QuilOperatorDescription (operator-description-o)
+      (lisp (-> QuilOperatorDescription) (operator-description-o)
         (adt:match cl-quil:operator-description operator-description-o
           ((cl-quil:named-operator)
-           (coalton (QuilNamedOperator (lisp QuilNamedOperator () operator-description-o))))
+           (coalton (QuilNamedOperator (lisp (-> QuilNamedOperator) () operator-description-o))))
           ((cl-quil:dagger-operator)
-           (coalton (QuilDaggerOperator (lisp QuilDaggerOperator () operator-description-o))))
+           (coalton (QuilDaggerOperator (lisp (-> QuilDaggerOperator) () operator-description-o))))
           (_ (coalton (error "Unexpected cl-quil:operator-description.
 
 Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
@@ -254,9 +254,9 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
     (define (into operator-description-o)
       (match operator-description-o
         ((QuilNamedOperator named-operator-o)
-         (lisp ClQuilOperatorDescription (named-operator-o) named-operator-o))
+         (lisp (-> ClQuilOperatorDescription) (named-operator-o) named-operator-o))
         ((QuilDaggerOperator dagger-operator-o)
-         (lisp ClQuilOperatorDescription (dagger-operator-o) dagger-operator-o)))))
+         (lisp (-> ClQuilOperatorDescription) (dagger-operator-o) dagger-operator-o)))))
   (define-instance (iso QuilOperatorDescription ClQuilOperatorDescription)))
 
 (coalton-toplevel
@@ -265,12 +265,12 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (define-instance (Into ClQuilExecutableCode QuilExecutableCode)
     (define (into cl-executable-code-c)
       (QuilExecutableCode
-       (map into (lisp (List ClQuilInstruction) (cl-executable-code-c)
+       (map into (lisp (-> (List ClQuilInstruction)) (cl-executable-code-c)
                    (cl:coerce cl-executable-code-c 'cl:list))))))
   (define-instance (Into QuilExecutableCode ClQuilExecutableCode)
     (define (into (QuilExecutableCode executable-code-c))
       (let ((cl-instructions (map (as ClQuilInstruction) executable-code-c)))
-        (lisp ClQuilExecutableCode (cl-instructions)
+        (lisp (-> ClQuilExecutableCode) (cl-instructions)
           (cl:coerce cl-instructions 'cl:vector)))))
   (define-instance (Iso QuilExecutableCode ClQuilExecutableCode)))
 
@@ -279,21 +279,21 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (declare parse-quil (String -> QuilParsedProgram))
   (define (parse-quil quil-string)
     "Parse Quil code, given as a `String`, into a `QuilParsedProgram`."
-    (lisp QuilParsedProgram (quil-string)
+    (lisp (-> QuilParsedProgram) (quil-string)
       (cl-quil:parse-quil quil-string)))
 
-  (declare parse-file (coalton-library/file:Pathname -> QuilParsedProgram))
+  (declare parse-file (coalton/file:Pathname -> QuilParsedProgram))
   (define (parse-file file)
     "Parse a file, such as a `.qasm` file, to a `QuilParsedProgram`."
-    (let ((file-string (unwrap (coalton-library/file:read-file-to-string file))))
-      (lisp QuilParsedProgram (file file-string)
+    (let ((file-string (unwrap (coalton/file:read-file-to-string file))))
+      (lisp (-> QuilParsedProgram) (file file-string)
         (cl-quil:parse file-string :originating-file file)))))
 
 (coalton-toplevel
 
   (define-instance (Eq QuilParsedProgram)
     (define (== pp1 pp2)
-      (lisp Boolean (pp1 pp2)
+      (lisp (-> Boolean) (pp1 pp2)
         (cl-quil::matrix-equals-dwim
          (cl-quil:parsed-program-to-logical-matrix pp1 :compress-qubits cl:t)
          (cl-quil:parsed-program-to-logical-matrix pp2 :compress-qubits cl:t)))))
@@ -301,56 +301,55 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (declare copy-parsed-program (QuilParsedProgram -> QuilParsedProgram))
   (define (copy-parsed-program pp)
     "Copy a `QuilParsedProgram` object."
-    (lisp QuilParsedProgram (pp)
+    (lisp (-> QuilParsedProgram) (pp)
       (cl-quil:copy-instance pp)))
 
   (declare print-parsed-program (QuilParsedProgram -> QuilParsedProgram))
   (define (print-parsed-program pp)
     "Print a `QuilParsedProgram`."
-    (lisp QuilParsedProgram (pp)
+    (lisp (-> QuilParsedProgram) (pp)
       (cl:progn (cl-quil:print-parsed-program pp)
                 pp)))
 
   (declare get-parsed-program-final-rewiring (QuilParsedProgram -> QuilRewiring))
   (define (get-parsed-program-final-rewiring pp)
     "Get the exit `QuilRewiring` from `pp`."
-    (lisp QuilRewiring (pp)
+    (lisp (-> QuilRewiring) (pp)
       (cl:loop :for instr :across (cl-quil:parsed-program-executable-code pp)
-         :do (cl:let ((exit (cl:nth-value 1 (cl-quil:instruction-rewirings instr))))
+         :do (cl:let ((exit (cl:nth-value 1 (cl-quil.frontend:instruction-rewirings instr))))
                (cl:if exit (cl:return exit))))))
 
   (declare get-parsed-program-memory-definitions (QuilParsedProgram -> (List QuilMemoryDescriptor)))
   (define (get-parsed-program-memory-definitions pp)
     "Get the memory definitions of `pp`."
-    (lisp (List QuilMemoryDescriptor) (pp)
+    (lisp (-> (List QuilMemoryDescriptor)) (pp)
       (cl-quil:parsed-program-memory-definitions pp)))
 
-  (declare set-parsed-program-memory-definitions! (QuilParsedProgram -> (List QuilMemoryDescriptor) -> QuilParsedProgram))
+  (declare set-parsed-program-memory-definitions! (QuilParsedProgram * (List QuilMemoryDescriptor) -> QuilParsedProgram))
   (define (set-parsed-program-memory-definitions! pp ds)
     "Set the memory definitions of `pp` to `ds`."
-    (lisp QuilParsedProgram (pp ds)
+    (lisp (-> QuilParsedProgram) (pp ds)
       (cl:progn (cl:setf (cl-quil:parsed-program-memory-definitions pp) ds)
                 pp)))
 
   (declare map-parsed-program-memory-definitions!
-           (((List QuilMemoryDescriptor) -> (List QuilMemoryDescriptor)) -> QuilParsedProgram -> QuilParsedProgram))
+           (((List QuilMemoryDescriptor) -> (List QuilMemoryDescriptor)) * QuilParsedProgram -> QuilParsedProgram))
   (define (map-parsed-program-memory-definitions! f pp)
     "Map the memory definitions of `pp` over `f`."
-    (pipe (f (get-parsed-program-memory-definitions pp))
-          (set-parsed-program-memory-definitions! pp)))
+    (set-parsed-program-memory-definitions! pp (f (get-parsed-program-memory-definitions pp))))
 
   (declare get-parsed-program-executable-code (QuilParsedProgram -> QuilExecutableCode))
   (define (get-parsed-program-executable-code pp)
     "Get the `QuilExecutableCode` of `pp`."
     (into
-     (lisp ClQuilExecutableCode (pp)
+     (lisp (-> ClQuilExecutableCode) (pp)
        (cl-quil:parsed-program-executable-code pp))))
 
-  (declare set-parsed-program-executable-code! (QuilExecutableCode -> QuilParsedProgram -> QuilParsedProgram))
+  (declare set-parsed-program-executable-code! (QuilExecutableCode * QuilParsedProgram -> QuilParsedProgram))
   (define (set-parsed-program-executable-code! executable-code-c pp)
     "Set the `QuilExecutableCode` of `pp`."
     (let ((cl-executable-code-c (as ClQuilExecutableCode executable-code-c)))
-      (lisp QuilParsedProgram (pp cl-executable-code-c)
+      (lisp (-> QuilParsedProgram) (pp cl-executable-code-c)
         (cl:progn (cl:setf (cl-quil:parsed-program-executable-code pp)
                            cl-executable-code-c)
                   pp)))))
@@ -360,7 +359,7 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (declare get-quil-gate-application-qubits (QuilGateApplication -> (List UFix)))
   (define (get-quil-gate-application-qubits gate-application-g)
     "Get the `List` of qubits to which `gate-application-g` applies."
-    (lisp (List UFix) (gate-application-g)
+    (lisp (-> (List UFix)) (gate-application-g)
       (cl:map 'cl:list 'cl-quil:qubit-index (cl-quil:application-arguments gate-application-g))))
 
   (declare get-quil-gate-application-angle (QuilGateApplication -> Fraction))
@@ -368,7 +367,7 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
     "Unsafe! Get the angle which parameterizes `gate-application-g`; for rotation gates only.
 
 The result will be a `Fraction` in [0,1) which corresponds to revolutions."
-    (lisp Fraction (gate-application-g)
+    (lisp (-> Fraction) (gate-application-g)
       (cl:rationalize
        (cl:/ (cl-quil:constant-value (cl:first (cl-quil:application-parameters gate-application-g))) 2 cl:pi)))))
 
@@ -377,14 +376,14 @@ The result will be a `Fraction` in [0,1) which corresponds to revolutions."
   (declare get-quil-measure-qubit (QuilMeasure -> UFix))
   (define (get-quil-measure-qubit measure-m)
     "Get the qubit index measured by `measure-m`."
-    (lisp UFix (measure-m)
+    (lisp (-> UFix) (measure-m)
       (cl-quil:qubit-index
        (cl-quil:measurement-qubit measure-m))))
 
   (declare get-quil-measure-discard-qubit (QuilMeasureDiscard -> UFix))
   (define (get-quil-measure-discard-qubit measure-discard-m)
     "Get the qubit index measured by `measure-discard-m`."
-    (lisp UFix (measure-discard-m)
+    (lisp (-> UFix) (measure-discard-m)
       (cl-quil:qubit-index
        (cl-quil:measurement-qubit measure-discard-m))))
 
@@ -400,7 +399,7 @@ The result will be a `Fraction` in [0,1) which corresponds to revolutions."
   (declare get-quil-measure-address (QuilMeasure -> QuilMemoryRef))
   (define (get-quil-measure-address measure-m)
     "Get the address to which `measure-m` writes a bit."
-    (lisp QuilMemoryRef (measure-m)
+    (lisp (-> QuilMemoryRef) (measure-m)
       (cl-quil:measure-address measure-m)))
 
   (declare get-quil-measurement-address (QuilMeasurement -> (Optional QuilMemoryRef)))
@@ -417,13 +416,13 @@ The result will be a `Fraction` in [0,1) which corresponds to revolutions."
   (declare get-quil-operator-description (QuilGateApplication -> QuilOperatorDescription))
   (define (get-quil-operator-description gate-application-g)
     "Get the `operator-description` of a `gate-application`."
-    (lisp QuilOperatorDescription (gate-application-g)
+    (lisp (-> QuilOperatorDescription) (gate-application-g)
       (cl:let ((operator-description-o (cl-quil:application-operator gate-application-g)))
         (adt:match cl-quil:operator-description operator-description-o
           ((cl-quil:named-operator)
-           (coalton (QuilNamedOperator (lisp QuilNamedOperator () operator-description-o))))
+           (coalton (QuilNamedOperator (lisp (-> QuilNamedOperator) () operator-description-o))))
           ((cl-quil:dagger-operator)
-           (coalton (QuilDaggerOperator (lisp QuilDaggerOperator () operator-description-o))))
+           (coalton (QuilDaggerOperator (lisp (-> QuilDaggerOperator) () operator-description-o))))
           (_ (coalton (error "Unexpected cl-quil:operator-description.
 
 Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
@@ -431,7 +430,7 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (declare get-quil-named-operator-name (QuilNamedOperator -> String))
   (define (get-quil-named-operator-name named-operator-o)
     "Get the name of `named-operator-o`."
-    (lisp String (named-operator-o)
+    (lisp (-> String) (named-operator-o)
       (adt:match cl-quil:operator-description named-operator-o
         ((cl-quil:named-operator s) s)
         (_ (coalton (error "QuilNamedOperator does not have a name."))))))
@@ -439,14 +438,14 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))))
   (declare get-quil-dagger-operator-operator (QuilDaggerOperator -> QuilOperatorDescription))
   (define (get-quil-dagger-operator-operator dagger-operator-o)
     "Get the `operator-description` which is modified by `dagger-operator`."
-    (lisp QuilOperatorDescription (dagger-operator-o)
+    (lisp (-> QuilOperatorDescription) (dagger-operator-o)
       (adt:match cl-quil:operator-description dagger-operator-o
         ((cl-quil:dagger-operator operator-description-o)
          (adt:match cl-quil:operator-description operator-description-o
            ((cl-quil:named-operator)
-            (coalton (QuilNamedOperator (lisp QuilNamedOperator () operator-description-o))))
+            (coalton (QuilNamedOperator (lisp (-> QuilNamedOperator) () operator-description-o))))
            ((cl-quil:dagger-operator)
-            (coalton (QuilDaggerOperator (lisp QuilDaggerOperator () operator-description-o))))
+            (coalton (QuilDaggerOperator (lisp (-> QuilDaggerOperator) () operator-description-o))))
            (_ (coalton (error "Unexpected cl-quil:operator-description.
 
 Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))
@@ -454,137 +453,137 @@ Must be in {cl-quil:named-operator, cl-quil:dagger-operator}.")))))
 
 (coalton-toplevel
 
-  (declare make-quil-gate-application (Boolean -> String -> (List Double-Float) -> (List UFix) -> QuilGateApplication))
+  (declare make-quil-gate-application (Boolean * String * (List Double-Float) * (List UFix) -> QuilGateApplication))
   (define (make-quil-gate-application dag? name args qubits)
     "Make a `QuilGateApplication` from the supplied parameters."
     (if dag?
-        (lisp QuilGateApplication (name args qubits)
+        (lisp (-> QuilGateApplication) (name args qubits)
           (cl:apply #'cl-quil:build-gate (cl-quil:dagger-operator (cl-quil:named-operator name)) args qubits))
-        (lisp QuilGateApplication (name args qubits)
+        (lisp (-> QuilGateApplication) (name args qubits)
           (cl:apply #'cl-quil:build-gate name args qubits))))
 
-  (declare make-quil-measurement ((Optional QuilMemoryRef) -> UFix -> QuilMeasurement))
+  (declare make-quil-measurement ((Optional QuilMemoryRef) * UFix -> QuilMeasurement))
   (define (make-quil-measurement wrapped-memory-ref index-q)
     "Make a `QuilMeasurement` from the supplied parameters, discarding if no address is supplied."
     (match wrapped-memory-ref
       ((Some memory-ref)
        (QuilMeasure
-        (lisp QuilMeasure (memory-ref index-q)
+        (lisp (-> QuilMeasure) (memory-ref index-q)
           (cl:make-instance 'cl-quil:measure
                             :address memory-ref
                             :qubit (cl-quil:qubit index-q)))))
       ((None)
        (QuilMeasureDiscard
-        (lisp QuilMeasureDiscard (index-q)
+        (lisp (-> QuilMeasureDiscard) (index-q)
           (cl:make-instance 'cl-quil:measure-discard
                             :qubit (cl-quil:qubit index-q)))))))
 
-  (declare make-quil-classical-move (QuilMemoryRef -> UFix -> QuilClassicalMove))
+  (declare make-quil-classical-move (QuilMemoryRef * UFix -> QuilClassicalMove))
   (define (make-quil-classical-move address bit)
     "Make a `QuilClassicalMove` from the supplied parameters."
-    (lisp QuilClassicalMove (address bit)
+    (lisp (-> QuilClassicalMove) (address bit)
       (cl:make-instance 'cl-quil:classical-move
                         :left address
                         :right (cl-quil:constant bit cl-quil:quil-bit))))
 
-  (declare make-quil-classical-exclusive-or (QuilMemoryRef -> QuilMemoryRef -> QuilClassicalExclusiveOr))
+  (declare make-quil-classical-exclusive-or (QuilMemoryRef * QuilMemoryRef -> QuilClassicalExclusiveOr))
   (define (make-quil-classical-exclusive-or left-address right-address)
     "Make a `QuilClassicalExclusiveOr` from the supplied parameters."
-    (lisp QuilClassicalExclusiveOr (left-address right-address)
+    (lisp (-> QuilClassicalExclusiveOr) (left-address right-address)
       (cl:make-instance 'cl-quil:classical-exclusive-or
                         :left left-address
                         :right right-address)))
 
-  (declare make-quil-memory-descriptor (String -> UFix -> QuilMemoryDescriptor))
+  (declare make-quil-memory-descriptor (String * UFix -> QuilMemoryDescriptor))
   (define (make-quil-memory-descriptor name size)
     "Make a QuilMemoryDescriptor called `name` of size `size`. The descriptor will be of type `cl-quil:quil-bit`."
-    (lisp QuilMemoryDescriptor (name size)
-      (cl-quil:make-memory-descriptor :name name
-                                      :type cl-quil:quil-bit
-                                      :length size)))
+    (lisp (-> QuilMemoryDescriptor) (name size)
+      (cl-quil.frontend:make-memory-descriptor :name name
+                                               :type cl-quil:quil-bit
+                                               :length size)))
 
-  (declare make-quil-memory-ref (QuilMemoryDescriptor -> UFix -> QuilMemoryRef))
+  (declare make-quil-memory-ref (QuilMemoryDescriptor * UFix -> QuilMemoryRef))
   (define (make-quil-memory-ref memory-ref-r idx)
     "Make a new `QuilMemoryRef` for `idx` in register `memory-ref-r`."
-    (lisp QuilMemoryRef (memory-ref-r idx)
+    (lisp (-> QuilMemoryRef) (memory-ref-r idx)
       (cl-quil:mref (cl-quil:memory-descriptor-name memory-ref-r) idx memory-ref-r))))
 
 (coalton-toplevel
 
-  (declare compiler-hook (QuilParsedProgram -> QuilChipSpecification -> Boolean -> Boolean
-                                            -> (Tuple3 QuilParsedProgram UFix Fraction)))
+  (declare compiler-hook (QuilParsedProgram * QuilChipSpecification * Boolean * Boolean
+                                            -> #[QuilParsedProgram UFix Fraction]))
   (define (compiler-hook parsed-program chip-specification protoquil? destructive?)
     "Compile `parsed-program` to the given `chip-specification`."
-    (lisp (Tuple3 QuilParsedProgram UFix Fraction) (parsed-program chip-specification protoquil? destructive?)
-      (cl:let ((cl-user:*muffled-warnings* cl:t))
+    (lisp (-> #[QuilParsedProgram UFix Fraction]) (parsed-program chip-specification protoquil? destructive?)
+      (cl:let (#+sbcl (sb-ext:*muffled-warnings* cl:t))
         (cl:multiple-value-bind (cpp swaps duration)
             (cl-quil:compiler-hook parsed-program chip-specification
                                    :protoquil protoquil? :destructive destructive?)
-          (Tuple3 cpp swaps duration))))))
+          #[cpp swaps duration])))))
 
 (coalton-toplevel
 
-  (declare map-from-links ((List (List UFix)) -> (map:Map UFix (tree:Tree UFix))))
+  (declare map-from-links ((List (List UFix)) -> (map:OrdMap UFix (tree:OrdTree UFix))))
   (define (map-from-links links)
     "Construct a `Map` representing the graph given by a list of edges called `links`."
     (let ((expanded-links (concatmap
                            (fn (link)
                              (match link
                                ((Cons qi (Cons qj (Nil)))
-                                (make-list (Tuple qi qj) (Tuple qj qi)))
+                                [#[qi qj] #[qj qi]])
                                (_ (error "Unnexpected link."))))
                            links)))
-      (fold (fn (link-map (Tuple from to))
-              (unwrap (map:update (flip tree:insert-or-replace to) link-map from)))
-            (map:collect (map (compose (pair-with (const tree:Empty)) fst) expanded-links))
+      (fold (fn (link-map #[from to])
+              (map:insert link-map from (tree:insert (unwrap (map:lookup link-map from)) to)))
+            (map:collect (map (fn (#[from _]) #[from tree:empty]) expanded-links))
             expanded-links)))
 
-  (declare get-chip-specification-links (QuilChipSpecification -> (map:Map UFix (tree:Tree UFix))))
+  (declare get-chip-specification-links (QuilChipSpecification -> (map:OrdMap UFix (tree:OrdTree UFix))))
   (define (get-chip-specification-links chip-spec)
     "Construct a `Map` from qubit indices to `Tree`s of qubit indices, representing the connectivity from a `QuilChipSpecification`."
     (map-from-links
-     (lisp (List (List UFix)) (chip-spec)
+     (lisp (-> (List (List UFix))) (chip-spec)
        (cl:map 'cl:list
                (cl:lambda (link)
                  (cl:coerce (cl-quil::vnth 0 (cl-quil::hardware-object-cxns link)) 'cl:list))
                (cl-quil::chip-spec-links chip-spec)))))
 
-  (declare build-IBM-Qx5 (Unit -> QuilChipSpecification))
+  (declare build-IBM-Qx5 (Void -> QuilChipSpecification))
   (define (build-IBM-Qx5)
     "Construct a `QuilChipSpecification` corresponding to the specifications of the IBM Qx5 chip."
-    (lisp QuilChipSpecification () (cl-quil::build-IBM-Qx5)))
+    (lisp (-> QuilChipSpecification) () (cl-quil::build-IBM-Qx5)))
 
-  (declare build-nQ-fully-connected-chip (UFix -> (List String) -> QuilChipSpecification))
+  (declare build-nQ-fully-connected-chip (UFix * (List String) -> QuilChipSpecification))
   (define (build-nQ-fully-connected-chip n architecture)
     "Construct a `QuilChipSpecification` for a chip with fully connected qubits with the architecture specified."
-    (lisp QuilChipSpecification (n architecture)
+    (lisp (-> QuilChipSpecification) (n architecture)
       (cl-quil::build-nQ-fully-connected-chip
        n
        :architecture (cl:map 'cl:list #'cl:read-from-string architecture))))
 
-  (declare parse-gate-information ((List (Tuple3 String (List String) (List String))) -> QuilGateInformation))
+  (declare parse-gate-information ((List #[String (List String) (List String)]) -> QuilGateInformation))
   (define (parse-gate-information gates)
-    "Parse `QuilGateInformation` given in the form (Tuple3 operator (List parameter) (List argument)).
+    "Parse `QuilGateInformation` given in the form #[operator (List parameter) (List argument)].
 
-E.g., (Tuple3 \"RZ\" (singleton \"_\") (singleton \"_\"))."
+E.g., #[\"RZ\" [\"_\"] [\"_\"]]."
     (let ((gates-field
-            (map (fn ((Tuple3 operator parameters arguments))
-                   (lisp :gates-entry (operator parameters arguments)
+            (map (fn (#[operator parameters arguments])
+                   (lisp (-> :gates-entry) (operator parameters arguments)
                      (cl:let ((gate-hash (cl:make-hash-table :test #'cl:equalp)))
                        (cl:setf (cl:gethash "operator" gate-hash) operator)
                        (cl:setf (cl:gethash "parameters" gate-hash) parameters)
                        (cl:setf (cl:gethash "arguments" gate-hash) arguments)
                        gate-hash)))
                  gates)))
-      (lisp QuilGateInformation (gates-field)
+      (lisp (-> QuilGateInformation) (gates-field)
         (cl-quil::parse-gates-field gates-field))))
 
-  (declare build-nQ-fully-connected-chip2 (UFix -> QuilGateInformation -> (List String) -> QuilChipSpecification))
+  (declare build-nQ-fully-connected-chip2 (UFix * QuilGateInformation * (List String) -> QuilChipSpecification))
   (define (build-nQ-fully-connected-chip2 n gate-information architecture)
     "Construct a `QuilChipSpecification` for a chip with fully connected qubits with the single-qubit gates
 
 and the architecture specified."
-    (lisp QuilChipSpecification (n gate-information architecture)
+    (lisp (-> QuilChipSpecification) (n gate-information architecture)
       ;; The following block of code is adapted directly from the original implementation
       ;; of cl-quil::build-nQ-fully-connected-chip in the file /quilc/src/chip/chip-specification.lisp.
       (cl:let ((architecture (cl:map 'cl:list #'cl:read-from-string  architecture))
@@ -606,11 +605,11 @@ and the architecture specified."
   (declare get-quil-rewiring-l2p (QuilRewiring -> (List UFix)))
   (define (get-quil-rewiring-l2p rewiring)
     "Get the logical-to-physical qubit map from `rewiring`."
-    (lisp (List UFix) (rewiring)
-      (cl:coerce (cl-quil:rewiring-l2p rewiring) 'cl:list)))
+    (lisp (-> (List UFix)) (rewiring)
+      (cl:coerce (cl-quil.frontend:rewiring-l2p rewiring) 'cl:list)))
 
   (declare get-quil-rewiring-p2l (QuilRewiring -> (List UFix)))
   (define (get-quil-rewiring-p2l rewiring)
     "Get the physical-to-logical qubit map from `rewiring`."
-    (lisp (List UFix) (rewiring)
-      (cl:coerce (cl-quil:rewiring-p2l rewiring) 'cl:list))))
+    (lisp (-> (List UFix)) (rewiring)
+      (cl:coerce (cl-quil.frontend:rewiring-p2l rewiring) 'cl:list))))

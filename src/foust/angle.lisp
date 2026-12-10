@@ -9,17 +9,17 @@
    #:coalton
    #:coalton-prelude)
   (:import-from
-   #:coalton-library/math/fraction
+   #:coalton/math/fraction
    #:numerator
    #:denominator)
   (:import-from
-   #:coalton-library/math/elementary
+   #:coalton/math/elementary
    #:pi)
   (:import-from
-   #:coalton-library/math/arith
+   #:coalton/math/arith
    #:general/)
   (:import-from
-   #:coalton-library/math/integral
+   #:coalton/math/integral
    #:divmod)
   (:export
    #:Angle
@@ -58,7 +58,7 @@
           ((== 0 numer) "0")
           ((== 1 numer) (if (== 1 denom) "π" (<> "π/" (into denom))))
           ((== -1 numer) (if (== 1 denom) "-π" (<> "-π/" (into denom))))
-          (True (mconcat (make-list (into numer) "π/" (into denom))))))))
+          (True (mconcat [(into numer) "π/" (into denom)]))))))
 
   (define-instance (Num Angle)
     (define (+ (%Angle fraction-one) (%Angle fraction-two))
@@ -72,13 +72,12 @@
   (declare angle-order (Angle -> (Optional UFix)))
   (define (angle-order (%Angle fraction))
     "If an `Angle` is an integer `n` multiple of `π/4`, return `(Some n)`, otherwise `None`."
-    (match (divmod fraction 1/4)
-      ((Tuple order x)
-       (if (== 0 x) (Some (unwrap (tryInto (numerator order)))) None)))))
+    (let (values order x) = (divmod fraction 1/4))
+    (if (== 0 x) (Some (unwrap (tryInto (numerator order)))) None)))
 
 (coalton-toplevel
 
   (declare angle->radians (Angle -> Double-Float))
   (define (angle->radians (%Angle theta))
     "Convert revolution units stored in an `Angle` object, to a `Double-Float` in radian units."
-    (product (make-list 2 pi (general/ (numerator theta) (denominator theta))))))
+    (product [2 pi (general/ (numerator theta) (denominator theta))])))

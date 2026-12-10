@@ -158,7 +158,7 @@ test-quilec:
 
 test-discrete:
 	$(QUICKLISP) \
-		--eval "(ql:quickload :cl-quil/discrete-tests)" \
+		--eval "(ql:quickload :cl-quil-tests/discrete-tests)" \
 		--eval "(asdf:test-system :cl-quil/discrete)"
 
 test-ccl:

@@ -17,7 +17,7 @@
   (define-instance (Degreed (SUnitary2 :a))
     (define (degree _) 2))
 
-  (declare sunitary2 ((Dagger :a) (Num :a) => :a -> :a -> (Optional (SUnitary2 :a))))
+  (declare sunitary2 ((Dagger :a) (Num :a) => :a * :a -> (Optional (SUnitary2 :a))))
   (define (sunitary2 a b)
     (if (== 1 (+ (* a (dagger a)) (* b (dagger b))))
         (Some (%SUnitary2 a b))
@@ -39,9 +39,9 @@
   (define-instance ((Dagger :a) (Num :a)
                     => (Composable (SUnitary2 :a) (SUnitary2 :a) (SUnitary2 :a)))
     (define (apply m n)
-      (match (Tuple m n)
-        ((Tuple (%SUnitary2 a b)
-                (%SUnitary2 c d))
+      (match #[m n]
+        (#[(%SUnitary2 a b)
+           (%SUnitary2 c d)]
          (%SUnitary2 (- (* a c) (* d (dagger b)))
                      (- (* d (dagger a)) (* b c)))))))
 
