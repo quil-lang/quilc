@@ -123,8 +123,8 @@ uninstall:
 # TEST
 ###############################################################################
 
-.PHONY: test test-cl-quil test-quilc test-quilt test-quilec test-discrete test-libquilc
-test: test-cl-quil test-quilt test-quilec test-quilc test-discrete test-libquilc
+.PHONY: test test-cl-quil test-quilc test-quilt test-quilec test-coalton test-foust test-discrete test-libquilc
+test: test-cl-quil test-quilt test-quilec test-quilc test-coalton test-libquilc
 
 test-cl-quil:
 	$(QUICKLISP) \
@@ -156,10 +156,19 @@ test-quilec:
 		--eval "(ql:quickload :cl-quil/quilec-tests)" \
 		--eval "(asdf:test-system :cl-quil/quilec)"
 
+test-coalton: test-foust test-discrete
+	$(QUICKLISP) \
+		--eval "(ql:quickload ':cl-quil-benchmarking/foust)"
+
+test-foust:
+	$(QUICKLISP) \
+		--eval "(ql:quickload ':cl-quil-tests/foust-tests)" \
+		--eval "(cl-quil-tests/foust-tests:run-tests :headless t)"
+
 test-discrete:
 	$(QUICKLISP) \
 		--eval "(ql:quickload :cl-quil-tests/discrete-tests)" \
-		--eval "(asdf:test-system :cl-quil/discrete)"
+		--eval "(cl-quil.discrete-tests:run-discrete-tests :headless t)"
 
 test-ccl:
 	ccl -n --batch --load $(QUICKLISP_HOME)/setup.lisp \

@@ -38,10 +38,16 @@ any change to the repository.")
 
 (coalton-fiasco-init #:cl-quil-tests.foust/fiasco-test-package)
 
-(cl:defun run-tests ()
-  (fiasco:run-package-tests
-   :packages '(#:cl-quil-tests.foust/fiasco-test-package)
-   :interactive cl:t))
+(cl:defun run-tests (cl:&key (headless cl:nil))
+  "Run the Foust tests. If HEADLESS is true, disable debugging and quit with the test status."
+  (cl:let ((successp
+             (fiasco:run-package-tests
+              :packages '(#:cl-quil-tests.foust/fiasco-test-package)
+              :describe-failures cl:t
+              :interactive (cl:not headless))))
+    (cl:when headless
+      (uiop:quit (cl:if successp 0 1)))
+    successp))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
