@@ -8,7 +8,7 @@
         #:coalton-prelude
         #:coalton/math
         #:cl-quil.clifford)
-  #+sbcl (:import-from #:coalton/xmath/big-float #:Big-Float)
+  (:import-from #:coalton/xmath/big-float #:Big-Float)
   (:shadow #:coalton/list #:singleton)
   ;; utilities.lisp
   (:export

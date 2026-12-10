@@ -181,8 +181,6 @@
            ((Rational :a) (Elementary :b)
             => (Cyclotomic8 :a) -> (Complex :b)))
   (define (cyclotomic8->complex y)
-    ;; HACK: Big-float memory corruption of pi on certain optimzation levels
-    (let pi = (* 2 (asin 1)))
     (match (map
             (fn (x)
               (fraction->reciprocable (to-fraction x)))

@@ -146,8 +146,6 @@ half of Algorithm 23 (arXiv:1212.6253v2)."
                 (into x)))))
        ((find-candidate attempts epsilon theta) n))))
 
-  ;; TODO: monomorphize was here but it won't compile as of Fri Jun 16 10:32:29 PDT 2023
-  ;; (monomorphize)
   (declare generate-maform-output-with-double
            (Integer * Integer * Double-Float * Double-float -> (Optional (List OutputGate1))))
   (define (generate-maform-output-with-double candidate-attempts prime-attempts epsilon theta)
@@ -205,7 +203,6 @@ See `generate-solution' for information about EPSILON and THETA."
     "Give a list of gates equal to T^n"
     (operators::universal1->outputgate1 (into (HT-T^^ n))))
 
-  #+sbcl
   (declare output-distance-rz (Big-Float * (List OutputGate1) -> Big-Float))
   (define (output-distance-rz theta ma)
     (let m1 = ((the ((Rz :a) -> (Mat2 (Complex :a))) into) (Rz theta)))

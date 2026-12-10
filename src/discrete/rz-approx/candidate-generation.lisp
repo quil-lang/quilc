@@ -141,13 +141,13 @@ corresponds to Lemma 17 (arXiv:1212.6253v2)."
             * (Interval (Root2plex Fraction))
             * (Interval (Root2plex Fraction))
             -> (Root2plex Integer)))
-  (define (rescaled-interval-solution odd? x-set y-set)
+  (define (rescaled-interval-solution odd-real-part? x-set y-set)
     "Given intervals X-SET = [x₀ , x₁] and Y-SET = [y₀, y₁], let δ = x₁-x₀ and
  Δ = y₁-y₀. If Δδ ≥ 2(1 + √2)², the returned element of a + b √2 = α ∈ ℤ[√2]
  will satisify, a + b √2 ∈ [x, x + δ] and a - b √2 ∈ [y, y + Δ] where a is
-odd/even depending on ODD? being True/False resp. This function corresponds
-to Corrolary 19 (arXiv:1212.6253v2)."
-    (if (not odd?)
+odd/even depending on ODD-REAL-PART? being True/False resp. This function
+corresponds to Corrolary 19 (arXiv:1212.6253v2)."
+    (if (not odd-real-part?)
         ;; Base case finds an a + b√2 with an even a-term
         (match (interval-solution
                 ;; [x_0 / √2, x_1 / √2]
@@ -198,11 +198,11 @@ to Corrolary 19 (arXiv:1212.6253v2)."
           (let delta-x = (- ax bx))
           (let delta-y = (- ay by))
           ;; Δy / Δx
-          (let slope = (/ delta-y delta-x))
+          (let m = (/ delta-y delta-x))
           ;; y = mx + b
           ;; b = y - mx
-          (let i-intercept = (- ay (* ax slope)))
-          (Ok (Line slope i-intercept)))))
+          (let i-intercept = (- ay (* ax m)))
+          (Ok (Line m i-intercept)))))
 
   (declare parallelogram-segment ((Reciprocable :a) =>
                                   ((Result :a (Line :a)) * :a * :a -> :a)))

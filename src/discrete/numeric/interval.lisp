@@ -15,8 +15,8 @@
     (Interval :a :a))
 
   (declare interval-distance ((Num :a) => ((Interval :a) -> :a)))
-  (define (interval-distance s)
-    (match s
+  (define (interval-distance i)
+    (match i
       ((Interval x0 x1)
        (- x1 x0))))
 
@@ -62,5 +62,5 @@
              (Interval (* a r) (* a l)))))))
 
   (declare interval-elem ((Num :a) (Ord :a) => (:a * (Interval :a) -> Boolean)))
-  (define (interval-elem x interval)
-    (and (<= (lower interval) x) (<= x (upper interval)))))
+  (define (interval-elem x i)
+    (and (<= (lower i) x) (<= x (upper i)))))

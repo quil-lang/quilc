@@ -48,7 +48,7 @@
              (@ (@ (into HT-H) (into (HT-T^^ (negate k))))
                 u-current))))
     (let ((gen-rec
-            (fn (sequence u-current s k)
+            (fn (ht-list u-current s k)
               (let z-prime = (find-z-prime k u-current))
               (let z-sde = (smallest-dividing-exponent
                             (map into
@@ -57,7 +57,7 @@
               (cond
                 ((<= s (Some 3))
                  (list:append
-                  sequence
+                  ht-list
                   (match (hashtable:get %exact-synth-table (hash u-current))
                     ((Some l) l)
                     ((None) (error "No remainder in `%exact-synth-table'.")))))
@@ -65,11 +65,11 @@
                  (error "State remained unfound in `omega-unitary->ht-sequence'."))
                 ((== z-sde (map (fn (x) (- x 1)) s))
                  (progn
-                   (gen-rec (list:append sequence [(HT-T^^ k) HT-H])
+                   (gen-rec (list:append ht-list [(HT-T^^ k) HT-H])
                             z-prime
                             z-sde
                             0)))
-                (True (gen-rec sequence u-current s (+ k 1)))))))
+                (True (gen-rec ht-list u-current s (+ k 1)))))))
       (gen-rec [] x s-first 0)))
 
   (define %exact-synth-table

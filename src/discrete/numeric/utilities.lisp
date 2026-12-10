@@ -8,14 +8,14 @@
 
 (coalton-toplevel
 
-  (define (blum-blum-shub p q s)
-    "Given two primes P and Q, as well as a seed S, create psuedu-random number
+  (define (blum-blum-shub p q seed)
+    "Given two primes P and Q, as well as a SEED, create psuedu-random number
 generator that takes an N and returns a value between 0 and 1"
     (let m = (* p q))
     (let lambda-m = (lcm (- p 1) (- q 1)))
     ;; Functional version
     (fn (n)
-      (exact/ (expt-mod s (expt-mod 2 n lambda-m) m) m)))
+      (exact/ (expt-mod seed (expt-mod 2 n lambda-m) m) m)))
 
   (declare psuedo-random (Integer -> Fraction))
   (define psuedo-random
