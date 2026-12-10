@@ -165,6 +165,23 @@ A few good entry points to exploring the library are:
 * The function `cl-quil:compiler-hook` which constructs a control-flow
   graph (CFG) and then performs various optimizations on the CFG.
 
+### Testing Coalton systems
+
+The optional `cl-quil/coalton`, `cl-quil/foust`, `cl-quil/discrete`, and
+`cl-quil-benchmarking/foust` systems require a recent
+[Coalton](https://github.com/coalton-lang/coalton)
+checkout, rather than the Quicklisp release. CI pins the known-working commit
+`ad0d8b9583837e0299840dd45a514fb901a24698` in `.github/workflows/test.yml`.
+Install that checkout in Quicklisp's `local-projects` directory, then run:
+
+```shell
+make test-coalton
+```
+
+This target loads the Coalton systems (including the Foust benchmark) and runs
+the Foust and discrete test suites, exiting nonzero on failure. CI uses
+`COALTON_ENV=development`.
+
 ## Automated Build, Test, and Release with Docker
 
 The CI pipeline for `quilc` produces a Docker image, available at

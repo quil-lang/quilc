@@ -14,6 +14,8 @@ env:
   SBCL_VERSION: 2.6.11
   # SHA-256 of the uncompressed binary tarball, as published by SBCL.
   SBCL_TAR_SHA256: 3ab3d1e445674b19f312c040181f626427cb3f12418511bb933b966c01e830db
+  # Includes the OrdMap mapping and multi-parameter transparent type fixes.
+  COALTON_COMMIT: ad0d8b9583837e0299840dd45a514fb901a24698
 
 jobs:
   test-cl-quil:
@@ -41,6 +43,42 @@ jobs:
           make quicklisp
           sudo make install-test-deps
           make test-cl-quil
+
+  test-coalton:
+    name: Test Coalton
+    runs-on: ubuntu-latest
+    env:
+      # Release compilation currently fails in SBCL 2.6.11's SPECIALIZED-XEP handling.
+      COALTON_ENV: development
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install SBCL
+        run: |
+          curl -sSfL -o /tmp/sbcl.tar.bz2 \
+            "https://downloads.sourceforge.net/project/sbcl/sbcl/${SBCL_VERSION}/sbcl-${SBCL_VERSION}-x86-64-linux-binary.tar.bz2"
+          bunzip2 /tmp/sbcl.tar.bz2
+          echo "${SBCL_TAR_SHA256}  /tmp/sbcl.tar" | sha256sum -c -
+          tar -C /tmp -xf /tmp/sbcl.tar
+          cd /tmp/sbcl-${SBCL_VERSION}-x86-64-linux
+          sudo sh install.sh
+
+      - name: Install pinned Coalton
+        run: |
+          mkdir -p "${HOME}/quicklisp/local-projects/coalton"
+          git -C "${HOME}/quicklisp/local-projects/coalton" init
+          git -C "${HOME}/quicklisp/local-projects/coalton" remote add origin https://github.com/coalton-lang/coalton.git
+          git -C "${HOME}/quicklisp/local-projects/coalton" fetch --depth 1 origin "${COALTON_COMMIT}"
+          git -C "${HOME}/quicklisp/local-projects/coalton" checkout --detach FETCH_HEAD
+
+      - name: Test Coalton systems
+        run: |
+          git -C "${HOME}/quicklisp/local-projects" clone https://github.com/quil-lang/magicl.git
+          git -C "${HOME}/quicklisp/local-projects" clone https://github.com/quil-lang/qvm.git
+          git -C "${HOME}/quicklisp/local-projects" clone https://github.com/quil-lang/clos-encounters.git
+          make quicklisp
+          sudo make install-test-deps
+          make test-coalton
 
   test-quilc:
     name: Test quilc
