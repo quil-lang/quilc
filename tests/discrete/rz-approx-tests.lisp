@@ -54,7 +54,6 @@
   (let xy = (the (Root2plex Fraction)
                  (Root2plex 1 1)))
   (let zero = (Root2plex 0 (the Fraction 0)))
-  (let root2 = (Root2plex 0 (the Fraction 1)))
   (let xy-set = (Interval 0 xy))
   (test-interval-solution xy-set xy-set)
 
@@ -98,9 +97,9 @@
                              y-interval)
          (list:range 1 n-max)))
   (iter:for-each!
-   (fn (interval)
-     (is (and (< (interval-distance interval) c)
-              (> (interval-distance interval) 0))))
+   (fn (sub-interval)
+     (is (and (< (interval-distance sub-interval) c)
+              (> (interval-distance sub-interval) 0))))
    (iter:into-iter sub-intervals))
 
   (is (== (fromInt n-max) (list:length sub-intervals))))
@@ -201,12 +200,12 @@ Corresponds to Lemma 21 (Selinger, 2014)."
   (declare ma-normal-form-check
            ((Unitary2 RootUnity8 (Cyclotomic8 Dyadic)) -> Boolean))
   (define (ma-normal-form-check unitary)
-    (let maform = (the MAForm (into unitary)))
+    (let normal-form = (the MAForm (into unitary)))
     (is (projective-equivalence
          unitary
          (foldable->action
-          (the (List OutputGate1) (into maform)))))
-    (== unitary (into maform)))
+          (the (List OutputGate1) (into normal-form)))))
+    (== unitary (into normal-form)))
 
   (declare hadamardt-synthesis-check ((List HadamardT) -> Boolean))
   (define (hadamardt-synthesis-check hts)

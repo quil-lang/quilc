@@ -28,15 +28,15 @@ For example an N x N matrix has degree N."
     (s* (:s * :v -> :v)))
 
   (declare *s ((Linear :v :e) (Num :e) => (:v * :e -> :v)))
-  (define (*s v s) (s* s v))
+  (define (*s v k) (s* k v))
 
   (declare s/ ((Linear :v :e) (Reciprocable :e)
                => (:e * :v -> :v)))
-  (define (s/ s v) (s* (/ 1 s) v))
+  (define (s/ k v) (s* (/ 1 k) v))
 
   (declare /s ((Linear :v :e) (Reciprocable :e)
                => (:v * :e -> :v)))
-  (define (/s v s) (s/ s v))
+  (define (/s v k) (s/ k v))
 
   (define-class ((Linear :v :e) => (Inner :v :e))
     "An (indefinite) inner product that should satisfy:
@@ -182,7 +182,7 @@ Hermitian adjoint, or related involution - often notated †."
   (define-instance (Dagger Fraction) (define (dagger a) (id a)))
   (define-instance (Dagger Single-Float) (define (dagger a) (id a)))
   (define-instance (Dagger Double-Float) (define (dagger a) (id a)))
-  #+sbcl (define-instance (Dagger Big-Float) (define (dagger x) x))
+  (define-instance (Dagger Big-Float) (define (dagger x) x))
 
   (declare dagger-square-norm ((Dagger :a) (Num :a) => :a -> :a))
   (define (dagger-square-norm a)
@@ -263,8 +263,8 @@ Hermitian adjoint, or related involution - often notated †."
 
   (define-instance ((ComplexComponent :e) (Num :e) (Num (Complex :e))
                     => (Linear (Complex :e) :e))
-    (define (s* s v)
-      (complex (* s (real-part v)) (* s (imag-part v)))))
+    (define (s* k v)
+      (complex (* k (real-part v)) (* k (imag-part v)))))
 
   (define-instance ((Linear (Complex :e) :e) (ComplexComponent :e)
                     => (Inner (Complex :e) :e))

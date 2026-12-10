@@ -19,15 +19,15 @@
     (Root2plex :a :a))
 
   (declare root2-real-part ((Num :a) => ((Root2plex :a) -> :a)))
-  (define (root2-real-part z)
+  (define (root2-real-part x)
     "Represents a in the expression a + b √2."
-    (match z
+    (match x
       ((Root2plex a _) a)))
 
   (declare root2-root-part ((Num :a) => ((Root2plex :a) -> :a)))
-  (define (root2-root-part z)
+  (define (root2-root-part x)
     "Represents b in the expression a + b √2."
-    (match z
+    (match x
       ((Root2plex _ b) b)))
 
   (define-instance (Functor Root2plex)
@@ -88,16 +88,16 @@
         (true (- n 1))))
     (define (proper x)
       (let trunc = (* (sign x) (floor (abs x))))
-      (let rem = (- x (fromInt trunc)))
-      (values trunc rem))
+      (let frac = (- x (fromInt trunc)))
+      (values trunc frac))
     (define (ceiling x)
       (negate (floor (negate x)))))
 
   (define-instance ((Num :a) => (Linear (Root2plex :a) :a))
-    (define (s* s v)
+    (define (s* k v)
       (match v
         ((Root2plex a b)
-         (Root2plex (* s a) (* s b))))))
+         (Root2plex (* k a) (* k b))))))
 
   ;; R[√2] is NOT an inner product space
   (define-instance ((Num :a) => (Inner (Root2plex :a) :a))
@@ -113,14 +113,14 @@ must implement the involution ±√2 ↦ ∓√2, otherwise the identity will su
     (root2-conjugate (:a -> :a)))
 
   (define-instance ((Num :a) => (ExactRoot2 (Root2plex :a)))
-    (define (root2-conjugate z)
+    (define (root2-conjugate x)
       "Maps a + b √2 to a - b √2"
-      (Root2plex (root2-real-part z) (negate (root2-root-part z)))))
+      (Root2plex (root2-real-part x) (negate (root2-root-part x)))))
 
   (define-instance ((ComplexComponent :a) => (ExactRoot2 (Complex (Root2plex :a))))
-    (define (root2-conjugate z)
-      (complex (root2-conjugate (real-part z))
-               (root2-conjugate (imag-part z)))))
+    (define (root2-conjugate x)
+      (complex (root2-conjugate (real-part x))
+               (root2-conjugate (imag-part x)))))
 
   (declare root2-reciprocal ((Num :a) (Dividable :a :b)
                              => ((Root2plex :a) -> (Root2plex :b))))
